@@ -1,16 +1,15 @@
-  services:
-    postgresAiSaas:
-      image: postgres
-      container_name: postgresAiSaas
-      restart: always
-      ports:
-        - "5432:5432"
-      environment:
-        POSTGRES_USER: postgres
-        POSTGRES_PASSWORD: ggwp
-        POSTGRES_DB: postgresAiSaas
-      volumes:
-        - postgresAiSaas_data:/var/lib/postgresql
-
-  volumes:
-    postgresAiSaas_data:
+services:
+  backend:
+    build: .
+    container_name: aimom-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
