@@ -1,5 +1,14 @@
+# Environment variables
 .env
-node_modules
-.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Docker
 .dockerignore
-dist
+
+# Build output
+dist/
+build/
