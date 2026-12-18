@@ -1,3 +1,5 @@
+import AIConfiguration from '../components/AIConfiguration';
+import { Skeleton, LoadError } from '../components/Loading';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -5,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Trash2 } from 'lucide-react';
 import api from '../services/api';
-import { Page, Loading, Choices } from '../components/Kitchen';
+import { Page, Choices } from '../components/Kitchen';
 import { cuisines, diets } from '../components/recipes';
 import './account.css';
 function Settings() {
@@ -13,6 +15,7 @@ function Settings() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const [profile, setProfile] = useState({ name: '', email: '' });
   const [preferences, setPreferences] = useState({
@@ -35,6 +38,7 @@ function Settings() {
 
   const fetchUserData = async () => {
     setLoading(true);
+    setFailed(false);
     try {
       const response = await api.get('/users/profile');
       const { user, preferences: userPref } = response.data.data;
@@ -50,7 +54,7 @@ function Settings() {
         });
       }
     } catch {
-      toast.error('Failed to load user data');
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -130,102 +134,108 @@ function Settings() {
         : [...prev.preferred_cuisines, cui],
     }));
 
-  if (loading) return <Loading />;
   return (
     <Page title="Settings" kicker="Your account">
-      <div className="accountGrid">
-        <section className="panel stack profile">
-          <h2>Profile</h2>
-          <form className="stack" onSubmit={handleProfileUpdate}>
-            <label className="field">
-              Name
-              <input
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-              />
-              <small>Saving changes your username. Your profile shows your full name.</small>
-            </label>
-            <label className="field">
-              Email
-              <input value={profile.email} disabled />
-            </label>
-            <ArrowFillButton disabled={saving}>Save profile</ArrowFillButton>
-          </form>
-        </section>
-        <section className="panel stack preferences">
-          <h2>Kitchen preferences</h2>
-          <p>Dietary restrictions</p>
-          <Choices
-            options={diets}
-            selected={preferences.dietary_restrictions}
-            onChange={toggleDietary}
-          />
-          <p>Preferred cuisines</p>
-          <Choices
-            options={cuisines}
-            selected={preferences.preferred_cuisines}
-            onChange={toggleCuisine}
-          />
-          <label className="field">
-            Default servings · {preferences.default_servings}
-            <input
-              type="range"
-              min="1"
-              max="12"
-              value={preferences.default_servings}
-              onChange={(e) =>
-                setPreferences({ ...preferences, default_servings: parseInt(e.target.value) })
-              }
-            />
-          </label>
-          <label className="field">
-            Daily calorie target
-            <input
-              type="number"
-              value={preferences.dailyCalories || ''}
-              onChange={(e) =>
-                setPreferences({ ...preferences, dailyCalories: parseInt(e.target.value) || 0 })
-              }
-            />
-          </label>
-          <ArrowFillButton disabled={saving} onClick={handlePreferencesUpdate}>
-            Save preferences
-          </ArrowFillButton>
-        </section>
-        <section className="panel stack">
-          <h2>Change password</h2>
-          <form className="stack" onSubmit={handlePasswordChange}>
-            {Object.entries({
-              currentPassword: 'Current password',
-              newPassword: 'New password',
-              confirmPassword: 'Confirm new password',
-            }).map(([key, label]) => (
-              <label key={key} className="field">
-                {label}
+      <AIConfiguration />
+      {loading ? (
+        <Skeleton type="settings" />
+      ) : failed ? (
+        <LoadError label="account settings" retry={fetchUserData} />
+      ) : (
+        <div className="accountGrid loaded">
+          <section className="panel stack profile">
+            <h2>Profile</h2>
+            <form className="stack" onSubmit={handleProfileUpdate}>
+              <label className="field">
+                Name
                 <input
-                  type="password"
-                  autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
-                  value={passwordData[key]}
-                  onChange={(e) => setPasswordData({ ...passwordData, [key]: e.target.value })}
+                  value={profile.name}
+                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                 />
+                <small>Saving changes your username. Your profile shows your full name.</small>
               </label>
-            ))}
-            <ArrowFillButton className="light" disabled={saving}>
-              Change password
+              <label className="field">
+                Email
+                <input value={profile.email} disabled />
+              </label>
+              <ArrowFillButton disabled={saving}>Save profile</ArrowFillButton>
+            </form>
+          </section>
+          <section className="panel stack preferences">
+            <h2>Kitchen preferences</h2>
+            <p>Dietary restrictions</p>
+            <Choices
+              options={diets}
+              selected={preferences.dietary_restrictions}
+              onChange={toggleDietary}
+            />
+            <p>Preferred cuisines</p>
+            <Choices
+              options={cuisines}
+              selected={preferences.preferred_cuisines}
+              onChange={toggleCuisine}
+            />
+            <label className="field">
+              Default servings · {preferences.default_servings}
+              <input
+                type="range"
+                min="1"
+                max="12"
+                value={preferences.default_servings}
+                onChange={(e) =>
+                  setPreferences({ ...preferences, default_servings: parseInt(e.target.value) })
+                }
+              />
+            </label>
+            <label className="field">
+              Daily calorie target
+              <input
+                type="number"
+                value={preferences.dailyCalories || ''}
+                onChange={(e) =>
+                  setPreferences({ ...preferences, dailyCalories: parseInt(e.target.value) || 0 })
+                }
+              />
+            </label>
+            <ArrowFillButton disabled={saving} onClick={handlePreferencesUpdate}>
+              Save preferences
             </ArrowFillButton>
-          </form>
-        </section>
-        <section className="panel split deletePanel">
-          <div>
-            <h2>Delete account</h2>
-            <p>This permanently removes your kitchen and saved data.</p>
-          </div>
-          <button onClick={handleDeleteAccount} className="btn light danger">
-            <Trash2 />
-            Delete account
-          </button>
-        </section>
-      </div>
+          </section>
+          <section className="panel stack">
+            <h2>Change password</h2>
+            <form className="stack" onSubmit={handlePasswordChange}>
+              {Object.entries({
+                currentPassword: 'Current password',
+                newPassword: 'New password',
+                confirmPassword: 'Confirm new password',
+              }).map(([key, label]) => (
+                <label key={key} className="field">
+                  {label}
+                  <input
+                    type="password"
+                    autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                    value={passwordData[key]}
+                    onChange={(e) => setPasswordData({ ...passwordData, [key]: e.target.value })}
+                  />
+                </label>
+              ))}
+              <ArrowFillButton className="light" disabled={saving}>
+                Change password
+              </ArrowFillButton>
+            </form>
+          </section>
+          <section className="panel split deletePanel">
+            <div>
+              <h2>Delete account</h2>
+              <p>This permanently removes your kitchen and saved data.</p>
+            </div>
+            <button onClick={handleDeleteAccount} className="btn light danger">
+              <Trash2 />
+              Delete account
+            </button>
+          </section>
+        </div>
+      )}
     </Page>
   );
 }

@@ -293,7 +293,7 @@ export default function HomePage() {
             <a href="https://x.com/AyushDevlps" aria-label="X">
               <FaTwitter />
             </a>
-            <a href="mailto:adonisjefrey66@gmail.com" aria-label="Email">
+            <a href="mailto:hemdaniayush2007@gmail.com" aria-label="Email">
               <Mail />
             </a>
           </div>

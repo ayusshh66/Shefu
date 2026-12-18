@@ -1,12 +1,16 @@
 import { z } from "zod";
 import dotenv from "dotenv";
+import { CredentialError } from './geminiCredentials.js';
 import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
 const recipeModel = process.env.GEMINI_RECIPE_MODEL?.trim() || "gemini-3.1-flash-lite";
 const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
-const ai = new GoogleGenAI({ apiKey });
+const googleEndpoint = 'https://generativelanguage.googleapis.com';
+const recipeClient = key => new GoogleGenAI({
+    apiKey: key, vertexai: false, httpOptions: { baseUrl: googleEndpoint },
+});
 
 if (!apiKey) {
     console.error('WARNING: GEMINI_API_KEY is not set. AI features will not work.');
@@ -76,7 +80,7 @@ function providerDetails(error) {
 function sanitize(value) {
     if (typeof value !== 'string') return typeof value === 'number' ? value : undefined;
     let line = value;
-    for (const secret of [apiKey, process.env.GOOGLE_API_KEY, process.env.JWT_SECRET, process.env.DATABASE_URL]) {
+    for (const secret of [process.env.GEMINI_KEY_ENCRYPTION_SECRET, apiKey, process.env.GOOGLE_API_KEY, process.env.JWT_SECRET, process.env.DATABASE_URL]) {
         if (secret) line = line.replaceAll(secret, '[redacted]');
     }
     return line.replace(/Bearer\s+\S+|AIza[\w-]+|https?:\/\/\S+|projects\/\d+/gi, '[redacted]')
@@ -100,11 +104,49 @@ export function logGenerationFailure(error) {
     });
 }
 
+function personalFailure(status) {
+    if (status === 429) return new CredentialError(429, 'personal_quota',
+        'Your personal Gemini quota is exhausted. Wait for a reset or choose the Shefuシ default.');
+    if (status === 404) return new CredentialError(503, 'model_unavailable',
+        'The configured recipe model is unavailable to this key.');
+    if ([400, 401, 403].includes(status)) return new CredentialError(422, 'invalid_key',
+        'Google rejected this key. Check whether it is valid, revoked or restricted for Gemini.');
+    if ([408, 504].includes(status)) return new CredentialError(504, 'personal_timeout',
+        'Google timed out while using your personal key. Try again.');
+    return new CredentialError(503, 'personal_unavailable',
+        'Could not reach Gemini with your personal key. Try again later.');
+}
+
+// One authenticated model metadata read, no prompt, generated tokens or redirects.
+export async function verifyRecipeKey(key) {
+    if (key === apiKey) throw new CredentialError(422, 'invalid_key', 'Use your own Google AI Studio key.');
+    const model = encodeURIComponent(recipeModel.replace(/^models\//, ''));
+    let response;
+    try {
+        response = await fetch(googleEndpoint + '/v1beta/models/' + model, {
+            headers: { 'x-goog-api-key': key },
+            redirect: 'error',
+            signal: AbortSignal.timeout(12000),
+        });
+    } catch (error) {
+        throw personalFailure(error.name === 'TimeoutError' ? 504 : 503);
+    }
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw personalFailure(response.status);
+    }
+    const metadata = await response.json().catch(() => null);
+    if (!metadata?.supportedGenerationMethods?.includes('generateContent')) throw personalFailure(404);
+}
+
 export const generateRecipe = async ({
     ingredients, stock = [], priorityIngredients = [], dietaryRestrictions = [],
     cuisineType = 'any', servings = 4, cookingTime = 'medium'
-}) => {
-    if (!apiKey) {
+}, credentials = {source: 'default'}) => {
+    const personal = credentials.source === 'personal';
+    const selectedKey = personal ? credentials.key : apiKey;
+    if (personal && (!selectedKey || selectedKey === apiKey)) throw personalFailure(401);
+    if (!selectedKey) {
         throw new GenerationError(502, "The recipe service is unavailable.", "missing_api_key");
     }
     const time = {quick: "under 30", medium: "30-60", long: "over 60"};
@@ -131,7 +173,7 @@ Give practical tips only when useful. Do not supply nutrition estimates.`;
 
     let response;
     try {
-        response = await ai.models.generateContent({
+        response = await recipeClient(selectedKey).models.generateContent({
             model: recipeModel,
             contents: prompt,
             config: {
@@ -141,6 +183,7 @@ Give practical tips only when useful. Do not supply nutrition estimates.`;
             }
         });
     } catch (error) {
+        if (personal) throw personalFailure(/timeout|abort/i.test(error.name) ? 504 : error.status);
         const details = providerDetails(error);
         if (error.status === 429 || details.providerStatus === 'RESOURCE_EXHAUSTED') {
             throw new GenerationError(429, "Recipe limit reached. Please try again later.", "quota", error, details);
@@ -222,7 +265,7 @@ export const generatePantrySuggestions = async (pantryItems, expiringItems = [])
     ["Recipe idea 1", "Recipe idea 2", "Recipe idea 3"]`;
 
     try {
-        const response = await ai.models.generateContent({
+        const response = await new GoogleGenAI({ apiKey }).models.generateContent({
             model: "gemini-2.5-flash",
             contents: prompt,
             config: {
@@ -250,7 +293,7 @@ export const generateCookingTips = async (recipe) => {
     ["Tip 1", "Tip 2", "Tip 3"]`;
 
     try {
-        const response = await ai.models.generateContent({
+        const response = await new GoogleGenAI({ apiKey }).models.generateContent({
             model: "gemini-2.5-flash",
             contents: prompt,
             config: {

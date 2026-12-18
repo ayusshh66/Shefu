@@ -1,9 +1,10 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import { formatAmount } from '../components/ingredients';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useEffect, useState } from 'react';
 import { ShoppingBasket, Trash2, Check, ArrowUpRight } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { Page, Empty, Loading } from '../components/Kitchen';
+import { Page, Empty } from '../components/Kitchen';
 import ItemForm from '../components/ItemForm';
 import { categories } from '../components/inventory';
 import toast from 'react-hot-toast';
@@ -27,7 +28,6 @@ export default function ShoppingList() {
       setGroupedItems(response.data.data);
     } catch {
       setFailed(true);
-      toast.error('Failed to load shopping list');
     } finally {
       setLoading(false);
     }
@@ -78,87 +78,81 @@ export default function ShoppingList() {
       kicker="Grocery run"
       action={<ArrowFillButton onClick={() => setShowAddModal(true)}> Add new item</ArrowFillButton>}
     >
-      <div className="grocery">
-        <aside className="panel stack">
-          <ShoppingBasket size={36} />
-          <h2>
-            {checkedCount} of {totalCount} checked
-          </h2>
-          <progress max={totalCount || 1} value={checkedCount} aria-label="Shopping completion" />
-          <ArrowFillButton disabled={!checkedCount || loading} onClick={handleAddToPantry}>
-            Move to pantry ({checkedCount})
-          </ArrowFillButton>
-        </aside>
-        <div className="stack" aria-busy={loading}>
-          {failed ? (
-            <Empty>
-              Couldn’t load your list.{' '}
-              <button className="text-link" onClick={loadShoppingList}>
-                Retry
-              </button>
-            </Empty>
-          ) : !totalCount ? (
-            loading ? (
-              <Loading />
-            ) : (
+      {failed && <LoadError label="your shopping list" retry={loadShoppingList} />}
+      {loading && !totalCount ? (
+        <Skeleton type="shopping-list" />
+      ) : failed && !totalCount ? null : (
+        <div className="grocery">
+          <aside className="panel stack">
+            <ShoppingBasket size={36} />
+            <h2>
+              {checkedCount} of {totalCount} checked
+            </h2>
+            <progress max={totalCount || 1} value={checkedCount} aria-label="Shopping completion" />
+            <ArrowFillButton disabled={!checkedCount || loading} onClick={handleAddToPantry}>
+              Move to pantry ({checkedCount})
+            </ArrowFillButton>
+          </aside>
+          <div className="stack" aria-busy={loading}>
+            {!totalCount ? (
               <Empty icon={ShoppingBasket}>Your shopping list is empty.</Empty>
-            )
-          ) : (
-            groupedItems.map((group) => (
-              <section className="panel stack" key={group.category}>
-                <h2>{group.category}</h2>
-                {group.items.map((item) => (
-                  <article key={item.id} className="groceries row">
-                    <button
-                      role="checkbox"
-                      disabled={loading}
-                      className="row"
-                      aria-checked={item.is_checked}
-                      onClick={() => handleToggleChecked(item)}
-                    >
-                      <span className="box">
-                        {item.is_checked && (
-                          <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }}>
-                            <Check size={17} />
-                          </motion.span>
-                        )}
-                      </span>
-                      <span>
-                        <strong>{item.ingredient_name}</strong>
-                        <small>{formatAmount(item.quantity, item.unit)}</small>
-                      </span>
-                    </button>
-                    <div className="shops row">
-                      {[
-                        ['Blinkit', 'https://blinkit.com/s/?q='],
-                        ['Zepto', 'https://www.zeptonow.com/search?query='],
-                      ].map(([shop, url]) => (
-                        <a
-                          key={shop}
-                          className="text-link"
-                          href={url + encodeURIComponent(item.ingredient_name)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {shop}
-                          <ArrowUpRight />
-                        </a>
-                      ))}
-                    </div>
-                    <button
-                      className="icon danger"
-                      aria-label={'Delete ' + item.ingredient_name}
-                      onClick={() => handleDeleteItem(item.id)}
-                    >
-                      <Trash2 />
-                    </button>
-                  </article>
-                ))}
-              </section>
-            ))
-          )}
+            ) : (
+              groupedItems.map((group) => (
+                <section className="panel stack" key={group.category}>
+                  <h2>{group.category}</h2>
+                  {group.items.map((item) => (
+                    <article key={item.id} className="groceries row">
+                      <button
+                        role="checkbox"
+                        disabled={loading}
+                        className="row"
+                        aria-checked={item.is_checked}
+                        onClick={() => handleToggleChecked(item)}
+                      >
+                        <span className="box">
+                          {item.is_checked && (
+                            <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }}>
+                              <Check size={17} />
+                            </motion.span>
+                          )}
+                        </span>
+                        <span>
+                          <strong>{item.ingredient_name}</strong>
+                          <small>{formatAmount(item.quantity, item.unit)}</small>
+                        </span>
+                      </button>
+                      <div className="shops row">
+                        {[
+                          ['Blinkit', 'https://blinkit.com/s/?q='],
+                          ['Zepto', 'https://www.zeptonow.com/search?query='],
+                        ].map(([shop, url]) => (
+                          <a
+                            key={shop}
+                            className="text-link"
+                            href={url + encodeURIComponent(item.ingredient_name)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {shop}
+                            <ArrowUpRight />
+                          </a>
+                        ))}
+                      </div>
+                      <button
+                        className="icon danger"
+                        aria-label={'Delete ' + item.ingredient_name}
+                        onClick={() => handleDeleteItem(item.id)}
+                      >
+                        <Trash2 />
+                      </button>
+                    </article>
+                  ))}
+                </section>
+              ))
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {showAddModal && (
         <ItemForm
           categories={categories}

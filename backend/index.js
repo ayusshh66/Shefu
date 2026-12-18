@@ -1,6 +1,7 @@
 import express from 'express';
 import userRouter from './routes/user.routes.js'
 import pantryRouter from './routes/pantryItems.js';
+import geminiRouter from './routes/gemini.js';
 import recipeRouter from './routes/recipe.js';
 import mealPlanRouter from './routes/mealPlans.js';
 import shoppingListRouter from './routes/shoppingListItems.js';
@@ -18,6 +19,8 @@ app.use(
     credentials: true,
   })
 );
+if (process.env.TRUSTED_PROXY) app.set('trust proxy', process.env.TRUSTED_PROXY);
+app.use('/api/gemini', geminiRouter);
 app.use(express.json())
 app.use(express.urlencoded({extended : true }))
 

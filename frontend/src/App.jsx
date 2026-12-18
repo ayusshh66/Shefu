@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import ScrollManager from '../components/ScrollManager';
 import { MotionConfig } from 'framer-motion';
 import Navbar from '../components/Navbar';
-import { Loading } from '../components/Kitchen';
+import RouteLoading from '../components/Loading';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
@@ -33,7 +33,7 @@ function Shell() {
       </a>
       <BrandIntro />
       <Navbar />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<RouteLoading />}>
         <ScrollManager />
         <SessionRoutes key={user?.user?.email || user?.email || 'public'} />
       </Suspense>

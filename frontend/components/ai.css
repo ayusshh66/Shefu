@@ -1,0 +1,89 @@
+.api-strip {
+  margin: 0 0 22px;
+  color: var(--forest);
+  background: #e7ebde;
+  padding: 14px 21px;
+  border-radius: 19px;
+  min-height: 56px;
+}
+.api-strip .row,
+.key-content .row,
+.ai-config .row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.api-strip .row,
+.api-strip button {
+  font-size: 15px;
+}
+.api-strip .text-link {
+  min-height: 30px;
+}
+.ai-config {
+  grid-column: 1/-1;
+}
+.ai-config p,
+.key-content p {
+  color: var(--sub);
+}
+.ai-config .danger,
+.key-content .danger {
+  color: var(--rust);
+}
+.key-content {
+  gap: 16px;
+}
+.key-content form {
+  gap: 12px;
+}
+.key-content .text-link {
+  font-size: 14px;
+}
+.key-input {
+  position: relative;
+}
+.sheet .key-input input#gemini-input {
+  padding-right: 58px;
+}
+.key-input .icon {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  background: transparent;
+  border: 0;
+}
+.key-default {
+  align-self: center;
+  padding: 7px;
+}
+.sheet:has(.key-content) {
+  padding: clamp(20px, 4vw, 34px);
+  gap: 14px;
+}
+.sheet:has(.key-content) h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(27px, 5vw, 35px);
+  letter-spacing: -0.05em;
+  flex: 1;
+}
+.sheet:has(.key-content) .split:first-child {
+  flex-wrap: nowrap;
+}
+.key-content a {
+  min-height: 32px;
+}
+@media (max-width: 540px) {
+  .api-strip {
+    padding: 12px 16px;
+  }
+  .api-strip .split {
+    gap: 6px;
+  }
+  .api-strip button {
+    min-height: 36px;
+  }
+  .ai-config .btn {
+    width: 100%;
+  }
+}

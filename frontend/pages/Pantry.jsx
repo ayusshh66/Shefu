@@ -1,3 +1,4 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import { useState } from 'react';
 import { Pencil, Trash2, Hourglass, PackageOpen, CalendarX2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -7,7 +8,7 @@ import { usePantry, useToday } from '../components/usePantry';
 import { expiry, formatAmount } from '../components/ingredients';
 import toast from 'react-hot-toast';
 import api from '../services/api';
-import { Modal, Page, Empty, Loading, SearchBox, Choices } from '../components/Kitchen';
+import { Modal, Page, Empty, SearchBox, Choices } from '../components/Kitchen';
 import ItemForm from '../components/ItemForm';
 import { categories, categoryIcons } from '../components/inventory';
 import './inventory.css';
@@ -145,16 +146,10 @@ export default function Pantry() {
         </AnimatePresence>
         <SearchBox placeholder="Search ingredients" value={query} onChange={setQuery} />
         <Choices options={['All', ...options]} selected={filter} onChange={setFilter} />
-        {status === 'loading' ? (
-          <Loading />
-        ) : status === 'failed' ? (
-          <Empty>
-            Couldn’t load your pantry.{' '}
-            <button className="text-link" onClick={reload}>
-              Retry
-            </button>
-          </Empty>
-        ) : !visible.length ? (
+        {status === 'failed' && <LoadError label="your pantry" retry={reload} />}
+        {status === 'loading' && !items.length ? (
+          <Skeleton type="pantry" />
+        ) : status === 'failed' && !items.length ? null : !visible.length ? (
           <Empty icon={PackageOpen}>
             {items.length
               ? 'No ingredients match these filters.'

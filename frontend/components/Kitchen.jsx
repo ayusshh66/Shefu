@@ -16,13 +16,6 @@ export function Page({ title, kicker, action, children, wide = false }) {
     </main>
   );
 }
-export function Loading() {
-  return (
-    <div className="skeleton" role="status">
-      <span className="sr-only">Loading Shefuシ</span>
-    </div>
-  );
-}
 export function Empty({ children, icon: Icon = ChefHat }) {
   return (
     <div className="empty stack">

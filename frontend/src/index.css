@@ -340,14 +340,6 @@ input:is([type='checkbox'], [type='radio']) {
   border: 1px dashed #bdbdac;
   border-radius: var(--round);
 }
-.skeleton {
-  background: linear-gradient(110deg, #deded255 30%, #fffaf0 45%, #deded255 60%) 0 0/250% 100%;
-  width: min(100%, 1100px);
-  margin: 30px auto;
-  height: 280px;
-  border-radius: var(--round);
-  animation: shine 2s linear infinite;
-}
 .sheet:not([open]) {
   display: none;
 }
@@ -367,10 +359,16 @@ input:is([type='checkbox'], [type='radio']) {
 body:has(dialog[open]) {
   overflow: hidden;
 }
-@keyframes shine {
-  to {
-    background-position: -170% 0;
+@media (prefers-reduced-motion: no-preference) {
+  .sheet,
+  .nav-menu,
+  .picker,
+  .planned {
+    scroll-behavior: smooth;
   }
+}
+#main {
+  scroll-margin-top: var(--mast-height);
 }
 @keyframes enter {
   from {

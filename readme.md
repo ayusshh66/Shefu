@@ -4,6 +4,8 @@ Shefuシ helps you track pantry quantities and expiry dates, compare three recip
 
 See the [interface and API notes](frontend/REDESIGN.md) for the feature overview, tests and known limitations.
 
+For Gemini setup and the additive database migration, see [personal Gemini API configuration](backend/PERSONAL_GEMINI.md).
+
 ## 🛠 Tech Stack
 * **Frontend**: React, Tailwind CSS.
 * **Backend**: Node.js, Express.
@@ -26,11 +28,10 @@ See the [interface and API notes](frontend/REDESIGN.md) for the feature overview
 
 Create a .env file with your DATABASE_URL and other required keys.
 
-Run migrations to set up your database schema:
-npx drizzle-kit push
+Follow the [migration instructions](backend/PERSONAL_GEMINI.md) for your database before starting the server.
 
 Build the Docker image:
 `docker build -t shefu-backend .`
 
 Run the container:
-`docker run -p 8000:8000 shefu-backend`
+`docker run --env-file .env -p 8000:8000 shefu-backend`

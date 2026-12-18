@@ -6,9 +6,6 @@
 # Dependencies
 node_modules/
 
-# Docker
-.dockerignore
-
 # Build output
 dist/
 build/

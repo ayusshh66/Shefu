@@ -15,26 +15,37 @@ export default function ScrollManager() {
   }, []);
   useLayoutEffect(() => {
     const saved = action === 'POP' ? positions.current.get(key) : undefined;
-    const remember = () => positions.current.set(key, window.scrollY);
-    const target = hash && document.getElementById(hash.slice(1));
     const smooth = action !== 'POP' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     let observer;
-    if (target && saved == null) {
-      target.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
-    } else {
-      // Lazy routes may still be waiting for their API response.
-      const restore = () => {
+    let restoring = false;
+    const cancel = () => {
+      restoring = false;
+      observer?.disconnect();
+    };
+    const remember = () => {
+      if (!restoring) positions.current.set(key, window.scrollY);
+    };
+    // Wait for asynchronously loaded content when returning to a long page.
+    // User gestures cancel restoration immediately. Never smooth GSAP's own scroll updates.
+    const restore = () => {
+      if (hash && saved == null) {
+        const target = document.getElementById(hash.slice(1));
+        if (!target) return;
+        cancel();
+        target.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
+      } else {
         window.scrollTo({ top: saved || 0, behavior: 'instant' });
-        if (window.scrollY >= (saved || 0) - 1) observer?.disconnect();
-      };
-      if (saved) {
-        observer = new ResizeObserver(restore);
-        observer.observe(document.body);
+        if (!saved || (!document.querySelector('[data-loading]') && window.scrollY >= saved - 1))
+          cancel();
       }
-      restore();
+    };
+    if (saved || hash) {
+      restoring = true;
+      observer = new ResizeObserver(restore);
+      observer.observe(document.body);
     }
-    const cancel = () => observer?.disconnect();
-    const timeout = setTimeout(cancel, 5000);
+    restore();
+    const timeout = restoring ? setTimeout(cancel, 12000) : undefined;
     window.addEventListener('scroll', remember, { passive: true });
     for (const event of ['wheel', 'touchstart', 'keydown', 'pointerdown'])
       window.addEventListener(event, cancel, { passive: true });

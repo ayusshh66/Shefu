@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
+import * as geminiSchema from '../models/gemini.model.js';
 import * as usersSchema from '../models/user.model.js';
 import * as preferenceSchema from '../models/user.preferences.model.js';
 
@@ -15,6 +16,7 @@ const pool = new pg.Pool({
 
 const schema = {
     ...usersSchema,
+    ...geminiSchema,
     ...preferenceSchema,
 };
 

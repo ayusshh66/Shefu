@@ -1,3 +1,4 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,7 +6,7 @@ import { Trash2, ArrowUpRight, LayoutGrid, GalleryHorizontalEnd } from 'lucide-r
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { cuisines, dish } from '../components/recipes';
-import { Loading, Page, SearchBox, Empty } from '../components/Kitchen';
+import { Page, SearchBox, Empty } from '../components/Kitchen';
 import DishOrbitCarousel from '../components/DishOrbitCarousel';
 import RecipePhoto from '../components/RecipePhoto';
 
@@ -38,7 +39,6 @@ export default function MyRecipes({ onDelete }) {
       .catch(() => {
         if (alive) {
           setFailed(true);
-          toast.error('Failed to fetch recipes');
         }
       })
       .finally(() => {
@@ -107,16 +107,15 @@ export default function MyRecipes({ onDelete }) {
             ))}
           </select>
         </div>
-        {loading ? (
-          <Loading />
-        ) : failed ? (
-          <Empty>
-            Couldn’t load your recipes.{' '}
-            <button className="text-link" onClick={() => refresh((n) => n + 1)}>
-              Retry
-            </button>
-          </Empty>
-        ) : !recipes.length ? (
+        {failed && <LoadError label="recipes" retry={() => refresh((n) => n + 1)} />}
+        {loading && recipes.length > 0 && (
+          <span role="status" className="sr-only">
+            Updating results…
+          </span>
+        )}
+        {loading && !recipes.length ? (
+          <Skeleton type="recipes" />
+        ) : failed && !recipes.length ? null : !recipes.length ? (
           <Empty>
             No recipes found.{' '}
             <Link to="/generate" className="text-link">

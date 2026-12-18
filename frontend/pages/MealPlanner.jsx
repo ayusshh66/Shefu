@@ -1,3 +1,4 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -6,14 +7,17 @@ import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, startOfWeek, format, parseISO, isToday } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '../services/api';
-import { Page, Modal, SearchBox, Loading, Empty } from '../components/Kitchen';
+import { Page, Modal, SearchBox, Empty } from '../components/Kitchen';
 import RecipePhoto from '../components/RecipePhoto';
 import './inventory.css';
 
 export default function MealPlanner() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState([]);
-  const [recipes, setRecipes] = useState([]);
+  const [recipes, setRecipes] = useState(null);
+  const [recipeError, setRecipeError] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [loadedDate, setLoadedDate] = useState(null);
   const [slot, setSlot] = useState(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -26,17 +30,24 @@ export default function MealPlanner() {
     api
       .get('/meal-plans/weekly?weekStartDate=' + date)
       .then((r) => {
-        if (alive) setMeals(r.data.data);
+        if (alive) {
+          setMeals(r.data.data);
+          setLoadedDate(date);
+        }
       })
       .catch(() => {
-        if (alive) {
-          setFailed(true);
-          toast.error('Failed to load meal plan');
-        }
+        if (alive) setFailed(true);
       })
       .finally(() => {
         if (alive) setLoading(false);
       });
+    return () => {
+      alive = false;
+    };
+  }, [date, revision]);
+  useEffect(() => {
+    let alive = true;
+    setRecipeError(false);
     api
       .get('/recipes/all-recipe')
       .then((r) => {
@@ -45,12 +56,12 @@ export default function MealPlanner() {
       .catch((e) => {
         if (!alive) return;
         if (e.response?.status === 400 && e.response.data.status === 'success') setRecipes([]);
-        else toast.error('Failed to load recipes');
+        else setRecipeError(true);
       });
     return () => {
       alive = false;
     };
-  }, [date, revision]);
+  }, [attempt]);
   const refresh = () => setRevision((v) => v + 1);
   async function remove(id) {
     if (!confirm('Are you sure you want to remove this meal?')) return;
@@ -85,14 +96,14 @@ export default function MealPlanner() {
         </div>
       }
     >
-      {loading ? (
-        <Loading />
-      ) : failed ? (
-        <Empty>
-          Couldn’t load the calendar. <button onClick={refresh}>Retry</button>
-        </Empty>
+      {failed && <LoadError label="the calendar" retry={refresh} />}
+      {loadedDate !== date ? (
+        failed ? null : (
+          <Skeleton type="meal-plan" />
+        )
       ) : (
         <motion.div
+          aria-busy={loading}
           className="week"
           key={date}
           initial={{ opacity: 0, x: 8 }}
@@ -146,7 +157,18 @@ export default function MealPlanner() {
           })}
         </motion.div>
       )}
-      {slot && <Picker recipes={recipes} slot={slot} close={() => setSlot(null)} refresh={refresh} />}
+      {slot && !recipes && (
+        <Modal title={'Add ' + slot.mealType} onClose={() => setSlot(null)}>
+          {recipeError ? (
+            <LoadError label="saved recipes" retry={() => retry((n) => n + 1)} />
+          ) : (
+            <Skeleton type="picker" />
+          )}
+        </Modal>
+      )}
+      {slot && recipes && (
+        <Picker recipes={recipes} slot={slot} close={() => setSlot(null)} refresh={refresh} />
+      )}
     </Page>
   );
 }

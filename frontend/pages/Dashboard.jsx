@@ -1,10 +1,11 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { animate, useReducedMotion, motion } from 'framer-motion';
 import { ArrowUpRight, ArrowRight, ChefHat, Refrigerator, CalendarDays } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Page, Empty, Loading } from '../components/Kitchen';
+import { Page, Empty } from '../components/Kitchen';
 import RecipePhoto from '../components/RecipePhoto';
 import { dish } from '../components/recipes';
 import api from '../services/api';
@@ -86,22 +87,18 @@ export default function Dashboard() {
       }
     >
       {loading ? (
-        <Loading />
+        <Skeleton type="dashboard" />
       ) : failed ? (
-        <Empty>
-          Couldn’t load your kitchen.{' '}
-          <ArrowFillButton
-            onClick={() => {
-              setLoading(true);
-              setFailed(false);
-              fetchDashBoardData();
-            }}
-          >
-            Try again
-          </ArrowFillButton>
-        </Empty>
+        <LoadError
+          label="your kitchen"
+          retry={() => {
+            setLoading(true);
+            setFailed(false);
+            fetchDashBoardData();
+          }}
+        />
       ) : (
-        <div className="bento">
+        <div className="bento loaded">
           <section className="feature panel">
             <h2>
               What’s on

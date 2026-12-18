@@ -1,3 +1,6 @@
+import useGeminiSettings from '../components/useGeminiSettings';
+import { GeneratorSource } from '../components/AIConfiguration';
+import { Skeleton } from '../components/Loading';
 import { usePantry } from '../components/usePantry';
 import Mascot from '../components/Mascot';
 import ArrowFillButton from '../components/ArrowFillButton';
@@ -42,9 +45,11 @@ export default function RecipeGenerator({ generation }) {
   const [state, setState] = generation;
   const { recipes, active, busy, saving, saved, revision, error } = state;
   const update = (patch) => setState((s) => ({ ...s, ...patch }));
+  const ai = useGeminiSettings();
   const pantry = usePantry(recipes.length > 0);
   const reduced = useReducedMotion();
   const behavior = reduced ? 'instant' : 'smooth';
+  const preparing = ai.pending || !ai.config || ai.failed;
   const [editing, setEditing] = useState(!recipes.length);
   const [form, setForm] = useState(
     state.form || {
@@ -62,6 +67,7 @@ export default function RecipeGenerator({ generation }) {
   const [ready, setReady] = useState(Boolean(state.form));
   const [prefFailed, setPrefFailed] = useState(false);
   const [details, setDetails] = useState(false);
+
   const alertRef = useRef(null);
   useEffect(() => {
     if (busy || error) alertRef.current?.scrollIntoView({ block: 'center', behavior });
@@ -106,11 +112,16 @@ export default function RecipeGenerator({ generation }) {
       });
     setAllergy('');
   };
-  const generate = async () => {
+  const generate = async (selection = ai.config) => {
     if (lock.current || busy || saving != null || !ready) return;
+    if (!selection || ai.failed) return;
     const ingredients = [...new Set([...form.ingredients, input.trim()].filter(Boolean))];
     if (!form.usePantryIngredients && !ingredients.length)
       return toast.error('Please add an ingredient or use your pantry.');
+    if (!selection.connected && !selection.promptSeen) {
+      ai.open('first');
+      return;
+    }
     const dietaryRestrictions = allergy.trim()
       ? [...new Set([...form.dietaryRestrictions, 'No ' + allergy.trim()])]
       : form.dietaryRestrictions;
@@ -125,6 +136,7 @@ export default function RecipeGenerator({ generation }) {
         '/recipes/generate',
         {
           ...requested,
+          apiSource: selection.source,
           timezoneOffset: new Date().getTimezoneOffset(),
           cuisineType: form.cuisineType === 'Any' ? 'any' : form.cuisineType,
         },
@@ -153,9 +165,10 @@ export default function RecipeGenerator({ generation }) {
       setEditing(false);
       requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start', behavior }));
     } catch (e) {
+      if (e.response?.data?.code === 'source_changed') ai.load();
       update({
         error:
-          e.response?.status === 429
+          e.response?.status === 429 && selection.source !== 'personal'
             ? 'Recipe limit reached. Please try again later.'
             : e.code === 'ECONNABORTED'
               ? 'Generation timed out. Please try again.'
@@ -229,7 +242,9 @@ export default function RecipeGenerator({ generation }) {
         )
       }
     >
-      {editing && (
+      <GeneratorSource ai={ai} busy={busy} onContinue={generate} />
+      {editing && !ready && <Skeleton type="generate" />}
+      {editing && ready && (
         <fieldset className="generator" disabled={busy || !ready || saving != null}>
           <section className="panel stack">
             <h2>Ingredients</h2>
@@ -276,7 +291,19 @@ export default function RecipeGenerator({ generation }) {
           <section className="panel stack">
             <h2>Preferences</h2>
             {prefFailed && (
-              <p role="alert">Couldn’t load your preferences. Review restrictions before generating.</p>
+              <p role="alert">
+                Couldn’t load your preferences. Review restrictions before generating.{' '}
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => {
+                    setPrefFailed(false);
+                    setReady(false);
+                  }}
+                >
+                  Retry
+                </button>
+              </p>
             )}
             <div className="pair">
               <label className="field">
@@ -330,7 +357,7 @@ export default function RecipeGenerator({ generation }) {
                 </button>
               ))}
             </div>
-            <ArrowFillButton className="rust" onClick={generate}>
+            <ArrowFillButton className="rust" disabled={preparing} onClick={() => generate()}>
               {busy ? 'Generating…' : recipes.length ? 'Generate 3 new recipes' : 'Generate 3 recipes'}
             </ArrowFillButton>
           </section>
@@ -351,9 +378,25 @@ export default function RecipeGenerator({ generation }) {
           )}
         </AnimatePresence>
         {!busy && error && (
-          <p role="alert" className="tips">
-            {error}
-          </p>
+          <div className="tips stack" role="alert">
+            <p>{error}</p>
+            {ai.config?.source === 'personal' && (
+              <div className="row wrap">
+                <button className="text-link" disabled={ai.pending} onClick={() => ai.open('manage')}>
+                  Update personal key
+                </button>
+                <button
+                  className="btn light"
+                  disabled={ai.pending}
+                  onClick={async () => {
+                    if (await ai.change('default')) update({ error: null });
+                  }}
+                >
+                  Use Shefuシ default
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
       {recipes.length > 0 && (
@@ -389,7 +432,11 @@ export default function RecipeGenerator({ generation }) {
           </p>
           <div className="split">
             {!editing && (
-              <ArrowFillButton className="light" disabled={busy || saving != null} onClick={generate}>
+              <ArrowFillButton
+                className="light"
+                disabled={busy || saving != null || preparing}
+                onClick={() => generate()}
+              >
                 Generate 3 new recipes
               </ArrowFillButton>
             )}

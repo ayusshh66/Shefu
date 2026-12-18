@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 // Use the backend's installed SDK and Express router. No real credentials,
@@ -53,7 +54,11 @@ test('recipe generation contract', async (t) => {
     if (label === '[recipes/generate]') logs.push(details);
   });
   const calls = [];
+  const personal = randomBytes(32).toString('base64');
+  let usePersonal = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const credential = new Headers(options.headers).get('x-goog-api-key');
+    assert.ok(credential === (usePersonal ? personal : 'test-only'), 'Wrong API source');
     calls.push({ ...JSON.parse(options.body), path: new URL(url).pathname });
     if (status === 504) throw new DOMException('timeout', 'AbortError');
     if (status === 404)
@@ -78,6 +83,13 @@ test('recipe generation contract', async (t) => {
   });
 
   const { default: router } = await import('../backend/routes/recipe.js');
+  const { default: database } = await import('../backend/src/index.js');
+  const { sealKey } = await import('../backend/utils/geminiCredentials.js');
+  process.env.GEMINI_KEY_ENCRYPTION_SECRET = randomBytes(32).toString('base64');
+  const saved = sealKey('test', personal);
+  t.mock.method(database.query.geminiSettings, 'findFirst', async () =>
+    usePersonal ? { ...saved, personal: true } : undefined,
+  );
   const server = express().use(express.json()).use('/api/recipes', router).listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -108,6 +120,24 @@ test('recipe generation contract', async (t) => {
     assert.equal(calls[0].generationConfig.responseJsonSchema.minItems, 3);
     assert.equal(calls[0].generationConfig.responseJsonSchema.maxItems, 3);
   });
+  await t.test(
+    'a connected key returns the same batch contract with one call and no re-verification',
+    async () => {
+      usePersonal = true;
+      try {
+        const before = calls.length;
+        const res = await post({ ...input, apiSource: 'personal' });
+        assert.equal(res.status, 200);
+        const data = await res.json();
+        assert.deepEqual(data.recipes, recipes);
+        assert.equal(calls.length - before, 1);
+        assert.deepEqual(calls.at(-1), calls[0]);
+        assert.ok(!JSON.stringify([data, logs, calls]).includes(personal));
+      } finally {
+        usePersonal = false;
+      }
+    },
+  );
   await t.test(
     'pantry includes today in the local timezone and skips expired and empty items',
     async (t) => {

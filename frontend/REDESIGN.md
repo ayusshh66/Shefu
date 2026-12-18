@@ -1,5 +1,11 @@
 # Shefuシ · The Living Kitchen
 
+## Loading, navigation and personal Gemini keys
+
+The navbar stays mounted while route chunks and API data load. The dashboard, inventory, recipe library, recipe detail, planner, shopping list, settings and generator have page-specific layouts. Retry controls handle failed reads. Previously loaded items stay visible during relevant refetches. Reduced motion disables shimmering and animated scroll. Scroll restoration waits for content height and yields to user gestures.
+
+Settings and Generate share the API source controls. A first-time prompt lets the user select the shared API or connect a key. The backend persists dismissal and the chosen source. See the [personal Gemini guide](../backend/PERSONAL_GEMINI.md) for the new migration, server variables, endpoint contracts and test scope. The notes below describe the preceding redesign.
+
 ## What changed
 
 The public kitchen, account pages and signed-in workspace share a cream, sage, butter and terracotta palette, local Outfit type, serif display titles, a tomato mark, responsive navigation and common form, search, loading and dialog components. Routes are lazy-loaded. The public walkthrough uses labelled samples. Authenticated views use API data.

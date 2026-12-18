@@ -4,6 +4,7 @@ import db from '../src/index.js';
 import { recipeNutritionTable, recipesTable, recipeIngredientsTable, pantryItemsTable } from '../models/user.model.js';
 import { and, eq, ilike, desc, count, countDistinct, avg, lte, gte } from 'drizzle-orm';
 import { idPantryValidation, createMealPlanSchema, createRecipeSchema, idParamSchema } from '../validators/signupValidation.js';
+import { resolveRecipeKey, CredentialError } from '../utils/geminiCredentials.js';
 import { generateRecipe, GenerationError, logGenerationFailure } from '../utils/gemini.js';
 
 const recipeRouter = express.Router();
@@ -68,6 +69,11 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
         }
 
         // 4. Pass the custom combined arrays over to your Gemini API function
+        const credentials = await resolveRecipeKey(userId);
+        // An older tab must not consume a different quota than the one it displayed.
+        if (req.body.apiSource && req.body.apiSource !== credentials.source) {
+            return res.status(409).json({ code: 'source_changed', message: 'Your API source changed. Review the current selection and try again.' });
+        }
         const recipes = await generateRecipe({
             ingredients: finalIngredients, stock,
             priorityIngredients: priorityIngredients, // Tells the AI what needs to be used up first!
@@ -75,7 +81,7 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
             cuisineType,
             servings,
             cookingTime
-        });
+        }, credentials);
 
         return res.status(200).json({
             status: "success",
@@ -84,6 +90,9 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
         });
 
     } catch (error) {
+        if (error instanceof CredentialError) {
+            return res.status(error.status).json({ status: 'error', code: error.code, message: error.message });
+        }
         logGenerationFailure(error);
         if (error instanceof GenerationError) {
             return res.status(error.status).json({ status: "error", message: error.message });

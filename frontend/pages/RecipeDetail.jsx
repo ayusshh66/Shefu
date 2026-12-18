@@ -1,10 +1,11 @@
+import { Skeleton, LoadError } from '../components/Loading';
 import { usePantry } from '../components/usePantry';
 import ArrowFillButton from '../components/ArrowFillButton';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { Loading } from '../components/Kitchen';
+
 import RecipeBody from '../components/RecipeBody';
 import RecipePhoto from '../components/RecipePhoto';
 import { dish } from '../components/recipes';
@@ -16,25 +17,26 @@ function RecipeDetail({ onDelete }) {
   const [recipe, setRecipe] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    const fetchRecipe = async () => {
-      setLoading(true);
-      try {
-        const url = `/recipes/info/${id}`;
-        const response = await api.get(url);
-        const recipeData = response.data.data;
-
-        setRecipe(recipeData);
-      } catch {
-        toast.error('Failed to load recipe');
-        navigate('/recipes');
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    setLoading(true);
+    setRecipe(null);
+    api
+      .get('/recipes/info/' + id)
+      .then(({ data }) => {
+        if (active) setRecipe(data.data);
+      })
+      .catch(() => {
+        if (active) setRecipe(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    fetchRecipe();
-  }, [id, navigate]);
-
+  }, [id, retry]);
   const handleDelete = async () => {
     if (!confirm('Are you sure you want to delete the recipe?')) return;
     try {
@@ -47,7 +49,20 @@ function RecipeDetail({ onDelete }) {
     }
   };
 
-  if (loading || !recipe) return <Loading />;
+  if (loading || !recipe)
+    return (
+      <main id="main" className="page stack">
+        <Link className="text-link" to="/recipes">
+          <ArrowLeft />
+          Back to recipes
+        </Link>
+        {loading ? (
+          <Skeleton type="detail" />
+        ) : (
+          <LoadError label="this recipe" retry={() => setRetry((n) => n + 1)} />
+        )}
+      </main>
+    );
   const minutes = dish(recipe).minutes;
   return (
     <main id="main" className="page">
@@ -60,7 +75,7 @@ function RecipeDetail({ onDelete }) {
           <Trash2 />
         </button>
       </div>
-      <div className="cover">
+      <div className="cover loaded">
         <div className="stack">
           <p className="eyebrow">My recipes {minutes ? ' · ' + minutes + ' min' : ''}</p>
           <h1>{recipe.name}</h1>
