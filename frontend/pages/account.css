@@ -1,0 +1,101 @@
+.auth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 7vw;
+  margin-block: 4vw;
+}
+.auth > .stack {
+  max-width: 435px;
+  justify-content: center;
+  padding-block: 24px;
+}
+.auth h1 {
+  font-size: clamp(48px, 5vw, 72px);
+  margin-bottom: 12px;
+}
+.auth .eyebrow {
+  margin: 0;
+}
+.art {
+  min-height: 570px;
+  position: relative;
+  overflow: hidden;
+  background: var(--sage);
+  border-radius: 38px;
+}
+.art.golden {
+  background: var(--butter);
+}
+.art img {
+  position: absolute;
+  width: 82%;
+  top: -12%;
+  right: -8%;
+  filter: drop-shadow(0 22px 20px #20221e40);
+  animation: plated 0.85s ease-out;
+}
+.art img + img {
+  width: 75%;
+  bottom: -15%;
+  top: auto;
+  left: -15%;
+}
+@keyframes plated {
+  from {
+    transform: rotate(-12deg) translateY(6%);
+    opacity: 0.2;
+  }
+}
+.accountGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 22px;
+  align-items: start;
+}
+.preferences {
+  grid-column: 2;
+  grid-row: 1/3;
+  gap: 28px;
+}
+.profile {
+  background: #e3e9d9;
+}
+.deletePanel {
+  border-color: #e1bfb0;
+  background: #f8eae0;
+  grid-column: 1/-1;
+}
+.deletePanel p {
+  margin-top: 8px;
+}
+@media (max-width: 800px) {
+  .accountGrid,
+  .auth {
+    grid-template-columns: 1fr;
+  }
+  .preferences {
+    grid-column: auto;
+    grid-row: auto;
+    gap: 20px;
+  }
+  .auth {
+    max-width: 490px;
+    gap: 8px;
+  }
+  .auth > .stack {
+    max-width: none;
+  }
+  .art {
+    min-height: 140px;
+    border-radius: 24px;
+  }
+  .art img {
+    width: 64%;
+    top: -35%;
+  }
+  .art img + img {
+    width: 55%;
+    bottom: -55%;
+  }
+}

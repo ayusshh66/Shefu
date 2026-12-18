@@ -1,406 +1,244 @@
-import { useState, useEffect } from 'react';
-import { Plus, Search, X, Calendar, AlertCircle } from 'lucide-react';
-import Navbar from '../components/Navbar';
+import { useState } from 'react';
+import { Pencil, Trash2, Hourglass, PackageOpen, CalendarX2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import ArrowFillButton from '../components/ArrowFillButton';
+import Mascot from '../components/Mascot';
+import { usePantry, useToday } from '../components/usePantry';
+import { expiry, formatAmount } from '../components/ingredients';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
 import api from '../services/api';
+import { Modal, Page, Empty, Loading, SearchBox, Choices } from '../components/Kitchen';
+import ItemForm from '../components/ItemForm';
+import { categories, categoryIcons } from '../components/inventory';
+import './inventory.css';
 
-const CATEGORIES = ['Vegetables', 'Fruits', 'Dairy', 'Meat', 'Grains', 'Spices', 'Other'];
-
-const Pantry = () => {
-    const [items, setItems] = useState([]);
-    const [filteredItems, setFilteredItems] = useState([]);
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState('All');
-    const [expiringItems, setExpiringItems] = useState([]);
-    const [loading, setLoading] = useState(true)
-
-    useEffect(() => {
-        fetchPantryItems();
-        fetchExpiringItems();
-    }, []);
-
-    const fetchPantryItems = async() => {
-
-        try {
-
-            const response = await api.get('/pantry/');
-            setItems(response.data.data);
-            
-        } catch (error) {
-            toast.error("Failed to load pantry");
-        }finally{
-            setLoading(false)
-        }
-
+function QuantityEditor({ item, onClose, onSave }) {
+  const [value, setValue] = useState(item.quantity);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    if (saving) return;
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value)))
+      return setError('Enter a non-negative decimal number.');
+    setSaving(true);
+    setError('');
+    try {
+      const response = await api.patch('/pantry/quantity/' + item.id, { quantity: value });
+      onSave(response.data.data);
+      toast.success('Quantity updated');
+    } catch {
+      setError('Couldn’t update the quantity. Please try again.');
+      setSaving(false);
     }
-
-    const fetchExpiringItems = async() => {
-
-        try {
-
-            const response = await api.get('/pantry/expiring-soon?days=7')
-            setExpiringItems(response.data.data.items)
-            
-        } catch (error) {
-            toast.error("Failed to load expiring items")
-        }
-
-    }   
-
-    const handleDelete = async(id) =>{
-
-        try {
-            
-            await api.delete(`/pantry/delete/${id}`);
-            setItems(items.filter((item) => item.id !== id));
-            toast.success("pantry deleted")
-
-        } catch (error) {
-            toast.error("Failed to delete pantry")
-        }
-
-    }
-
-    useEffect(() => {
-        filterItems();
-    }, [items, searchQuery,selectedCategory])
-
-    const filterItems = () => {
-        let filtered = items;
-
-        if(searchQuery){
-            filtered = filtered.filter((item) => item.name.toLowerCase().includes(searchQuery.toLowerCase()));
-        }
-
-        if(selectedCategory !== 'All'){
-            filtered = filtered.filter((item) => item.category === selectedCategory)
-        }
-
-        setFilteredItems(filtered)
-    }
-
-    if (loading) {
-     return (
-    <div className=" selection:bg-orange-300 min-h-screen bg-gray-50">
-      <Navbar />
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    </div>
+  }
+  return (
+    <Modal
+      title="Edit quantity"
+      onClose={(event) => {
+        if (saving) event?.preventDefault();
+        else onClose();
+      }}
+    >
+      <form className="stack" onSubmit={save}>
+        <h3>{item.name}</h3>
+        <label className="field">
+          Quantity ({item.unit})
+          <input
+            required
+            inputMode="decimal"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            disabled={saving}
+          />
+        </label>
+        {error && (
+          <p className="danger" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="split">
+          <button type="button" className="btn light" disabled={saving} onClick={onClose}>
+            Cancel
+          </button>
+          <ArrowFillButton disabled={saving}>{saving ? 'Saving…' : 'Save quantity'}</ArrowFillButton>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
-return (
-        <div className=" selection:bg-orange-300 min-h-screen bg-gray-50">
-            <Navbar />
+export default function Pantry() {
+  const { items, setItems, status, reload } = usePantry();
+  const today = useToday();
+  const [editing, setEditing] = useState(null);
+  const [show, setShow] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [range, setRange] = useState(null);
+  async function remove(id) {
+    try {
+      await api.delete('/pantry/delete/' + id);
+      setItems((list) => list.filter((x) => x.id !== id));
+      toast.success('Item removed');
+    } catch {
+      toast.error('Failed to remove item');
+    }
+  }
+  const options = [...new Set([...categories, ...items.map((i) => i.category || 'Other')])];
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                 {/* //Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Pantry</h1>
-                        <p className="text-gray-600 mt-1">Manage your ingredients and track expiry dates</p>
-                    </div>
-                    <button
-                        onClick={() => setShowAddModal(true)}
-                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-lg font-medium transition-colors"
-                    >
-                        <Plus className="w-5 h-5" />
-                        Add Item
-                    </button>
-                </div>
-
-                {/* //Expiring Soon Alert */}
-                {expiringItems.length > 0 && (
-                    <div className=" selection:bg-orange-300 bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
-                        <div className="flex items-start gap-3">
-                            <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
-                            <div>
-                                <h3 className="font-medium text-amber-900">Items Expiring Soon</h3>
-                                <p className="text-sm text-amber-700 mt-1">
-                                    {expiringItems.length} item{expiringItems.length > 1 ? 's' : ''} expiring within 7 days
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* // Search and Filter  */}
-                <div className="selection:bg-orange-300 bg-white rounded-lg border border-gray-200 p-4 mb-6">
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        {/* Search */}
-                        <div className="flex-1 relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search ingredients..."
-                                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                            />
-                        </div>
-
-                        {/* // Category Filter */}
-                        <div className="selection:bg-orange-300 flex gap-2 overflow-x-auto pb-2 sm:pb-0">
-                            <CategoryButton
-                                label="All"
-                                active={selectedCategory === 'All'}
-                                onClick={() => setSelectedCategory('All')}
-                            />
-                            {CATEGORIES.map(category => (
-                                <CategoryButton
-                                    key={category}
-                                    label={category}
-                                    active={selectedCategory === category}
-                                    onClick={() => setSelectedCategory(category)}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* // Items Grid  */}
-                {filteredItems.length > 0 ? (
-                    <div className=" selection:bg-orange-300 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {filteredItems.map(item => (
-                            <PantryItemCard
-                                key={item.id}
-                                item={item}
-                                onDelete={handleDelete}
-                                isExpiring={expiringItems.some(exp => exp.id === item.id)}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
-                        <p className="text-gray-500">No items found</p>
-                    </div>
-                )}
-            </div>
-
-            {/* // Add Item Modal */}
-            {showAddModal && (
-                <AddItemModal
-                    onClose={() => setShowAddModal(false)}
-                    onSuccess={(newItem) => {
-                        fetchPantryItems();
-                        fetchExpiringItems();   
-                    }}
-                />
-            )}
+  const dated = items.map((item) => ({ ...item, ...expiry(item, today) }));
+  const soon = dated.filter((item) => item.soon).length;
+  const expired = dated.filter((item) => item.expired).length;
+  const selected = range === 'soon' && soon ? 'soon' : range === 'expired' && expired ? 'expired' : null;
+  const visible = dated.filter(
+    (item) =>
+      (!selected || item[selected]) &&
+      (filter === 'All' || (item.category || 'Other') === filter) &&
+      item.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  function view(group) {
+    setRange(selected === group ? null : group);
+    setQuery('');
+    setFilter('All');
+  }
+  return (
+    <Page
+      title="My pantry"
+      kicker="Ingredient inventory"
+      action={
+        <div className="pantry-add">
+          <div className="peek">
+            <Mascot />
+          </div>
+          <ArrowFillButton onClick={() => setShow(true)}>Add item</ArrowFillButton>
         </div>
-    );
-};
-
-
-const CategoryButton = ({ label, active, onClick }) => (
-    <button
-        onClick={onClick}
-        className={`px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors ${active
-            ? 'bg-orange-500 text-white'
-            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+      }
     >
-        {label}
-    </button>
-);
-
-const PantryItemCard = ({ item, onDelete, isExpiring }) => {
-    const isExpired = item.expiry_date && new Date(item.expiry_date) < new Date();
-
-    return (
-        <div className={`bg-white rounded-lg border p-4 hover:shadow-md transition-shadow ${isExpiring ? 'border-amber-300' : 'border-gray-200'
-            }`}>
-            <div className="flex items-start justify-between mb-3">
-                <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900">{item.name}</h3>
-                    <p className="text-sm text-gray-500 capitalize">{item.category}</p>
-                </div>
-                <button
-                    onClick={() => onDelete(item.id)}
-                    className="text-gray-400 hover:text-red-500 transition-colors"
+      <div className="stack">
+        <AnimatePresence initial={false}>
+          {[
+            [soon, 'soon', Hourglass, 'expiring within the next 7 days.'],
+            [expired, 'expired', CalendarX2, 'already expired.'],
+          ].map(
+            ([count, kind, Icon, message]) =>
+              count > 0 && (
+                <motion.aside
+                  key={kind}
+                  className={'useSoon split ' + kind}
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
                 >
-                    <X className="w-5 h-5" />
-                </button>
-            </div>
-
-            <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Quantity:</span>
-                    <span className="font-medium text-gray-900">
-                        {item.quantity} {item.unit}
-                    </span>
-                </div>
-
-                {item.expiry_date && (
-                    <div className="flex items-center gap-2 text-sm">
-                        <Calendar className="w-4 h-4 text-gray-400" />
-                        <span className={`${isExpired ? 'text-red-600 font-medium' : isExpiring ? 'text-amber-600 font-medium' : 'text-gray-600'}`}>
-                            {isExpired ? 'Expired' : 'Expires'}: {format(new Date(item.expiry_date), 'MMM dd, yyyy')}
-                        </span>
-                    </div>
-                )}
-
-                {item.is_running_low && (
-                    <span className="inline-block px-2 py-1 bg-orange-100 text-orange-700 text-xs font-medium rounded">
-                        Running Low
-                    </span>
-                )}
-            </div>
-        </div>
-    );
-};
-
-    const AddItemModal = ({onClose, onSuccess}) => {
-
-        const [formData, setFormData] = useState({
-        name: '',
-        quantity: '',
-        unit: 'pieces',
-        category: 'Other',
-        expiry_date: '',
-        is_running_low: false
-        })
-
-        const [loading, setLoading] = useState(false);
-
-        const handleSubmit = async(e) => {
-
-            e.preventDefault();
-            setLoading(true)
-        
-            try {
-                
-                const response = await api.post('/pantry/create',{
-                    ...formData,
-                    quantity : parseFloat(formData.quantity),
-                    expiry_date : formData.expiry_date || null,
-                })
-
-                toast.success("item added to pantry");
-
-                onSuccess();
-                onClose();
-
-            } catch (error) {
-                toast.error("failed to add item")
-            }finally{
-                setLoading(false)
-            }
-        }
-
-          return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-xl max-w-md w-full p-6">
-                <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-xl font-bold text-gray-900">Add Pantry Item</h2>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-                        <X className="w-6 h-6" />
-                    </button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Name</label>
-                        <input
-                            type="text"
-                            value={formData.name}
-                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                            required
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
+                  <div className="row">
+                    <Icon aria-hidden size={21} />
+                    <strong>
+                      {count} {count === 1 ? 'ingredient is' : 'ingredients are'} {message}
+                    </strong>
+                  </div>
+                  <button className="chip" aria-pressed={selected === kind} onClick={() => view(kind)}>
+                    {selected === kind ? 'Show all' : 'View items'}
+                  </button>
+                </motion.aside>
+              ),
+          )}
+        </AnimatePresence>
+        <SearchBox placeholder="Search ingredients" value={query} onChange={setQuery} />
+        <Choices options={['All', ...options]} selected={filter} onChange={setFilter} />
+        {status === 'loading' ? (
+          <Loading />
+        ) : status === 'failed' ? (
+          <Empty>
+            Couldn’t load your pantry.{' '}
+            <button className="text-link" onClick={reload}>
+              Retry
+            </button>
+          </Empty>
+        ) : !visible.length ? (
+          <Empty icon={PackageOpen}>
+            {items.length
+              ? 'No ingredients match these filters.'
+              : 'Add an ingredient to start tracking your pantry.'}
+          </Empty>
+        ) : (
+          options.map((cat) => {
+            const group = visible.filter((item) => (item.category || 'Other') === cat);
+            const Icon = Object.hasOwn(categoryIcons, cat) ? categoryIcons[cat] : PackageOpen;
+            return group.length ? (
+              <section className="stock stack" key={cat}>
+                <h2 className="row">
+                  <Icon />
+                  {cat} <small>{group.length}</small>
+                </h2>
+                <div className="stockList">
+                  {group.map((item) => {
+                    return (
+                      <article key={item.id} className="panel split">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
-                            <input
-                                type="number"
-                                step="0.01"
-                                value={formData.quantity}
-                                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                                required
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Unit</label>
-                            <select
-                                value={formData.unit}
-                                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
+                          <h3>{item.name}</h3>
+                          <p>{formatAmount(item.quantity, item.unit)}</p>
+                          {item.label && (
+                            <small
+                              title={item.date}
+                              className={item.expired ? 'danger' : item.soon ? 'rush' : ''}
                             >
-                                <option value="pieces">Pieces</option>
-                                <option value="kg">Kilograms</option>
-                                <option value="g">Grams</option>
-                                <option value="l">Liters</option>
-                                <option value="ml">Milliliters</option>
-                                <option value="cups">Cups</option>
-                                <option value="tbsp">Tablespoons</option>
-                                <option value="tsp">Teaspoons</option>
-                            </select>
+                              {item.label}
+                            </small>
+                          )}
+                          {Number(item.quantity) === 0 ? (
+                            <p className="rush">Out of stock</p>
+                          ) : (
+                            (item.isRunningLow || item.is_running_low) && (
+                              <p className="rush">Running low</p>
+                            )
+                          )}
                         </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
-                        <select
-                            value={formData.category}
-                            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                        >
-                            {CATEGORIES.map(cat => (
-                                <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Expiry Date (Optional)</label>
-                        <input
-                            type="date"
-                            value={formData.expiry_date}
-                            onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value? e.target.value : 0 })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                        />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            id="running-low"
-                            checked={formData.is_running_low}
-                            onChange={(e) => setFormData({ ...formData, is_running_low: e.target.checked })}
-                            className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500"
-                        />
-                        <label htmlFor="running-low" className="text-sm text-gray-700">
-                            Mark as running low
-                        </label>
-                    </div>
-
-                    <div className="flex gap-3 pt-4">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
-                        >
-                            {loading ? 'Adding...' : 'Add Item'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-};
-
-export default Pantry;
+                        <div className="row stock-actions">
+                          <button
+                            className="icon"
+                            aria-label={'Edit quantity for ' + item.name}
+                            onClick={() => setEditing(item)}
+                          >
+                            <Pencil />
+                          </button>
+                          <button
+                            className="icon danger"
+                            aria-label={'Delete ' + item.name}
+                            onClick={() => remove(item.id)}
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null;
+          })
+        )}
+      </div>
+      {editing && (
+        <QuantityEditor
+          item={editing}
+          onClose={() => setEditing(null)}
+          onSave={(saved) => {
+            setItems((list) => list.map((item) => (item.id === saved.id ? saved : item)));
+            setEditing(null);
+          }}
+        />
+      )}
+      {show && (
+        <ItemForm
+          pantry
+          categories={options}
+          onClose={() => setShow(false)}
+          onSuccess={() => {
+            setShow(false);
+            reload();
+          }}
+        />
+      )}
+    </Page>
+  );
+}

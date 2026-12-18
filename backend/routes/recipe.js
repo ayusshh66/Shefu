@@ -4,7 +4,7 @@ import db from '../src/index.js';
 import { recipeNutritionTable, recipesTable, recipeIngredientsTable, pantryItemsTable } from '../models/user.model.js';
 import { and, eq, ilike, desc, count, countDistinct, avg, lte, gte } from 'drizzle-orm';
 import { idPantryValidation, createMealPlanSchema, createRecipeSchema, idParamSchema } from '../validators/signupValidation.js';
-import { generateRecipe } from '../utils/gemini.js';
+import { generateRecipe, GenerationError, logGenerationFailure } from '../utils/gemini.js';
 
 const recipeRouter = express.Router();
 
@@ -22,7 +22,8 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
         } = req.body;
 
         let finalIngredients = [...ingredients];
-        let priorityIngredients = []; // To track items expiring soon or running low
+        const priorityIngredients = [];
+        const stock = [];
 
         if (usePantryIngredients === true) {
             const userPantryList = await db
@@ -30,30 +31,23 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
                 .from(pantryItemsTable)
                 .where(eq(pantryItemsTable.userId, userId));
 
-            const today = new Date();
+            // expiry_date is a calendar day. Derive the user's day from server time
+            // and the browser's UTC offset without treating midnight as expiration.
+            const offset = req.body.timezoneOffset;
+            const minutes = Number.isInteger(offset) && Math.abs(offset) <= 840 ? offset : 0;
+            const localTime = Date.now() - minutes * 60000;
+            const today = new Date(localTime).toISOString().slice(0, 10);
+            const priorityThrough = new Date(localTime + 3 * 86400000).toISOString().slice(0, 10);
 
             userPantryList.forEach(item => {
-                let isPriority = item.isRunningLow === true;
+                if (!(Number(item.quantity) > 0)) return;
+                const date = item.expiryDate?.slice(0, 10);
+                const expiry = date && Date.parse(date + 'T00:00:00Z');
+                const dated = Number.isFinite(expiry) && new Date(expiry).toISOString().slice(0, 10) === date;
+                if (dated && date < today) return;
+                const isPriority = item.isRunningLow || (dated && date <= priorityThrough);
+                stock.push({ name: item.name, quantity: item.quantity, unit: item.unit });
 
-                // Handle the expiry date validation
-                if (item.expiryDate) {
-                    const expiry = new Date(item.expiryDate);
-                    
-                    // If the food is already expired, don't cook with it
-                    if (expiry < today) {
-                        return;
-                    }
-
-                    // If it expires within the next 3 days, flag it as high-priority
-                    const threeDaysFromNow = new Date();
-                    threeDaysFromNow.setDate(today.getDate() + 3);
-                    
-                    if (expiry <= threeDaysFromNow) {
-                        isPriority = true;
-                    }
-                }
-
-                // Push to the correct array tracking system
                 if (isPriority) {
                     priorityIngredients.push(item.name);
                 } else {
@@ -74,8 +68,8 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
         }
 
         // 4. Pass the custom combined arrays over to your Gemini API function
-        const generatedRecipe = await generateRecipe({
-            ingredients: finalIngredients,
+        const recipes = await generateRecipe({
+            ingredients: finalIngredients, stock,
             priorityIngredients: priorityIngredients, // Tells the AI what needs to be used up first!
             dietaryRestrictions,
             cuisineType,
@@ -85,11 +79,15 @@ recipeRouter.post('/generate', authentication, async (req, res) => {
 
         return res.status(200).json({
             status: "success",
-            data: generatedRecipe
+            data: recipes[0], // Preserve the original single-recipe response for older clients.
+            recipes
         });
 
     } catch (error) {
-        console.error("Recipe generation failed:", error);
+        logGenerationFailure(error);
+        if (error instanceof GenerationError) {
+            return res.status(error.status).json({ status: "error", message: error.message });
+        }
         return res.status(500).json({ error: "Internal server error generating recipe" });
     }
 })

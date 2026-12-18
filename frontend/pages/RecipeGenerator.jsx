@@ -1,438 +1,431 @@
-import { useState, useEffect } from 'react';
-import { ChefHat, Sparkles, Plus, X, Clock, Users } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import toast from 'react-hot-toast';
+import { usePantry } from '../components/usePantry';
+import Mascot from '../components/Mascot';
+import ArrowFillButton from '../components/ArrowFillButton';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { Plus, X, Check, BookOpen, ArrowDown, SlidersHorizontal } from 'lucide-react';
 import api from '../services/api';
+import toast from 'react-hot-toast';
+import { Choices, Page } from '../components/Kitchen';
+import DishOrbitCarousel from '../components/DishOrbitCarousel';
+import RecipeBody from '../components/RecipeBody';
+import { cuisines, diets, dish } from '../components/recipes';
 
-const CUISINES = ['Any', 'Italian', 'Mexican', 'Indian', 'Chinese', 'Japanese', 'Thai', 'French', 'Mediterranean', 'American'];
-const DIETARY_OPTIONS = ['Vegetarian', 'Vegan', 'Gluten-Free', 'Dairy-Free', 'Keto', 'Paleo'];
-const COOKING_TIMES = [
-    { value: 'quick', label: 'Quick (<30 min)' },
-    { value: 'medium', label: 'Medium (30-60 min)' },
-    { value: 'long', label: 'Long (>60 min)' }
-];
-
-const RecipeGenerator = () => {
-
-    const [ingredients, setIngredients] = useState([]);
-    const [inputValue, setInputValue] = useState('');
-    const [usePantry, setUsePantry] = useState(false);
-    const [cuisineType, setCuisineType] = useState('Any');
-    const [dietaryRestrictions, setDietaryRestrictions] = useState([]);
-    const [servings, setServings] = useState(4);
-    const [cookingTime, setCookingTime] = useState('medium');
-    const [generating, setGenerating] = useState(false);
-    const [generatedRecipe, setGeneratedRecipe] = useState(null);
-    const [saving, setSaving] = useState(false);
-    const [ preferencesLoaded, setPreferencesLoaded] = useState(false)
-
-    useEffect(() => {
-
-        const fetchUserPreferences = async() =>{
-
-            try {
-
-                const response = await api.get("/users/wants");
-                const preferences = response.data.data.preferences;
-
-                if(preferences.dietaryRestrictions && preferences.dietaryRestrictions.length>0){
-                    setDietaryRestrictions(preferences.dietaryRestrictions);
-                }
-
-                if(preferences.preferredCuisines && preferences.preferredCuisines.length>0){
-                    setCuisineType(preferences.preferredCuisines);
-                }
-
-                if(preferences.defaultServings){
-                    setServings(preferences.defaultServings);
-                }
-
-                setPreferencesLoaded(true)
-                
-            } catch (error) {
-                toast.error("failed to load user preferences")
-                console.log("failed to load user preferences")
-                setPreferencesLoaded(true)
-            }
-
+function Cooking() {
+  const [index, setIndex] = useState(0);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % 4), 3200);
+    return () => clearInterval(timer);
+  }, [reduced]);
+  return (
+    <div role="status" className="cooking empty">
+      <Mascot chef />
+      <p>
+        {
+          [
+            'Your chef is cooking…',
+            'Exploring your ingredients…',
+            'Finding delicious combinations…',
+            'Preparing your personalized recipes…',
+          ][index]
         }
-        fetchUserPreferences();
-
-    }, [])
-
-    const addIngredient = () => {
-        if (inputValue.trim() && !ingredients.includes(inputValue.trim())) {
-            setIngredients([...ingredients, inputValue.trim()]);
-            setInputValue('');
-        }
-    };
-
-    const removeIngredient = (ingredient) => {
-        setIngredients(ingredients.filter(i => i !== ingredient));
-    };
-
-    const toggleDietary = (option) => {
-        if (dietaryRestrictions.includes(option)) {
-            setDietaryRestrictions(dietaryRestrictions.filter(d => d !== option));
-        } else {
-            setDietaryRestrictions([...dietaryRestrictions, option]);
-        }
-    };
-
-    const handleGenerate = async() => {
-
-        if(!usePantry && ingredients.length === 0){
-            return toast.error("please add atleast one ingredient or pantry item")
-        }
-
-        setGenerating(true);
-        setGeneratedRecipe(null);
-
-        try {
-            
-            const response = await api.post("/recipes/generate", {
-                ingredients,
-                usePantryIngredients : usePantry,
-                dietaryRestrictions,
-                cuisineType : cuisineType === 'Any' ? 'any' : cuisineType,
-                servings,
-                cookingTime,
-            })
-
-            setGeneratedRecipe(response.data.data);
-            toast.success('Recipe generated successfully')
-
-        } catch (error) {
-            toast.error("failed")
-        }finally{
-            setGenerating(false)
-        }
-
-    }
-
-    const handleSavedRecipe = async() => {
-        if(!generatedRecipe) return ;
-
-        setSaving(true);
-        try {
-
-           await  api.post('/recipes/recipe', {
-                name: generatedRecipe.name,
-                description : generatedRecipe.description,
-                cuisine_type : generatedRecipe.cuisineType,
-                difficulty : generatedRecipe.difficulty,
-                prep_time : generatedRecipe.prep_time,
-                cook_time: generatedRecipe.cookTime,
-                servings: generatedRecipe.servings,
-                instructions : generatedRecipe.instructions,
-                dietary_tags : generatedRecipe.dietaryTags || [],
-                ingredients : generatedRecipe.ingredient,
-                nutrition : generatedRecipe.nutrition,
-            })
-
-            toast.success("recipe successfully saved to your collection")
-            
-        } catch (error) {
-        console.error("FAILED TO SAVE RECIPE:", error);
-        toast.error(error.response?.data?.error || "Failed to save recipe");    
-        }finally{
-            setSaving(false)
-        }
-    }   
-
-    const NutritionBadge = ({ label, value, unit }) => (
-    <div className="text-center p-3 bg-gray-50 rounded-lg">
-        <div className="text-lg font-bold text-gray-900">{value}{unit}</div>
-        <div className="text-xs text-gray-600">{label}</div>
+      </p>
     </div>
-    );
+  );
+}
 
-     return (
-        <div className="min-h-screen bg-gray-50">
-            <Navbar />
+const times = { quick: 'Under 30 min', medium: '30–60 min', long: 'Over 60 min' };
+export default function RecipeGenerator({ generation }) {
+  const [state, setState] = generation;
+  const { recipes, active, busy, saving, saved, revision, error } = state;
+  const update = (patch) => setState((s) => ({ ...s, ...patch }));
+  const pantry = usePantry(recipes.length > 0);
+  const reduced = useReducedMotion();
+  const behavior = reduced ? 'instant' : 'smooth';
+  const [editing, setEditing] = useState(!recipes.length);
+  const [form, setForm] = useState(
+    state.form || {
+      ingredients: [],
+      usePantryIngredients: false,
+      cuisineType: 'Any',
+      servings: 4,
+      cookingTime: 'medium',
+      dietaryRestrictions: [],
+    },
+  );
+  const change = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const [input, setInput] = useState('');
+  const [allergy, setAllergy] = useState('');
+  const [ready, setReady] = useState(Boolean(state.form));
+  const [prefFailed, setPrefFailed] = useState(false);
+  const [details, setDetails] = useState(false);
+  const alertRef = useRef(null);
+  useEffect(() => {
+    if (busy || error) alertRef.current?.scrollIntoView({ block: 'center', behavior });
+  }, [busy, error, behavior]);
+  const lock = useRef(false);
+  const resultsRef = useRef(null);
+  const detailsRef = useRef(null);
+  const dishes = useMemo(() => recipes.map((r, i) => dish(r, i, 'Generated recipe')), [recipes]);
+  useEffect(() => {
+    if (ready) return;
+    let alive = true;
+    api
+      .get('/users/wants')
+      .then((response) => {
+        if (!alive) return;
+        const p = response.data.data.preferences;
+        change({
+          dietaryRestrictions: p.dietaryRestrictions || [],
+          cuisineType: p.preferredCuisines?.length ? [p.preferredCuisines].flat().join(', ') : 'Any',
+          servings: p.defaultServings || 4,
+        });
+      })
+      .catch(() => {
+        if (alive) setPrefFailed(true);
+      })
+      .finally(() => {
+        if (alive) setReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Header */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-linear-to-br from-orange-500 to-orange-600 rounded-2xl mb-4">
-                        <Sparkles className="w-8 h-8 text-white" />
-                    </div>
-                    <h1 className="text-3xl font-bold text-gray-900">eMOM</h1>
-                    <p className="text-gray-600 mt-2">Let AI create delicious recipes based on your ingredients</p>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    {/* Input Section */}
-                    <div className="space-y-6">
-                        <div className="bg-white rounded-xl border border-gray-200 p-6">
-                            <h2 className="text-lg font-semibold text-gray-900 mb-4">Ingredients</h2>
-
-                            {/* Use Pantry Toggle */}
-                            <div className="flex items-center gap-3 mb-4 p-3 bg-orange-50 rounded-lg">
-                                <input
-                                    type="checkbox"
-                                    id="use-pantry"
-                                    checked={usePantry}
-                                    onChange={(e) => setUsePantry(e.target.checked)}
-                                    className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500"
-                                />
-                                <label htmlFor="use-pantry" className="text-sm font-medium text-orange-900">
-                                    Use ingredients from my pantry
-                                </label>
-                            </div>
-
-                            {/* Manual Ingredient Input */}
-                            <div className="flex gap-2 mb-4">
-                                <input
-                                    type="text"
-                                    value={inputValue}
-                                    onChange={(e) => setInputValue(e.target.value)}
-                                    onKeyPress={(e) => e.key === 'Enter' && addIngredient()}
-                                    placeholder="Add ingredient (e.g., tomatoes)"
-                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                                />
-                                <button
-                                    onClick={addIngredient}
-                                    className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors"
-                                >
-                                    <Plus className="w-5 h-5" />
-                                </button>
-                            </div>
-
-                            {/* Ingredient Tags */}
-                            {ingredients.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                    {ingredients.map((ingredient, index) => (
-                                        <span
-                                            key={index}
-                                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-full text-sm"
-                                        >
-                                            {ingredient}
-                                            <button
-                                                onClick={() => removeIngredient(ingredient)}
-                                                className="hover:text-red-600 transition-colors"
-                                            >
-                                                <X className="w-4 h-4" />
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Preferences */}
-                        <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
-                            <h2 className="text-lg font-semibold text-gray-900">Preferences</h2>
-
-                            {/* Cuisine Type */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Cuisine Type</label>
-                                <select
-                                    value={cuisineType}
-                                    onChange={(e) => setCuisineType(e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-                                >
-                                    {CUISINES.map(cuisine => (
-                                        <option key={cuisine} value={cuisine}>{cuisine}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Dietary Restrictions */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Dietary Restrictions</label>
-                                <div className="flex flex-wrap gap-2">
-                                    {DIETARY_OPTIONS.map(option => (
-                                        <button
-                                            key={option}
-                                            onClick={() => toggleDietary(option)}
-                                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${dietaryRestrictions.includes(option)
-                                                ? 'bg-orange-500 text-white'
-                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                                }`}
-                                        >
-                                            {option}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Servings */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Servings: {servings}
-                                </label>
-                                <input
-                                    type="range"
-                                    min="1"
-                                    max="12"
-                                    value={servings}
-                                    onChange={(e) => setServings(parseInt(e.target.value))}
-                                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                                />
-                                <div className="flex justify-between text-xs text-gray-500 mt-1">
-                                    <span>1</span>
-                                    <span>12</span>
-                                </div>
-                            </div>
-
-                            {/* Cooking Time */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Cooking Time</label>
-                                <div className="grid grid-cols-3 gap-2">
-                                    {COOKING_TIMES.map(time => (
-                                        <button
-                                            key={time.value}
-                                            onClick={() => setCookingTime(time.value)}
-                                            className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${cookingTime === time.value
-                                                ? 'bg-orange-500 text-white'
-                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                                }`}
-                                        >
-                                            {time.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Generate Button */}
-                        <button
-                            onClick={handleGenerate}
-                            disabled={generating}
-                            className="w-full bg-linear-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold py-4 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                        >
-                            {generating ? (
-                                <>
-                                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                    Generating Recipe...
-                                </>
-                            ) : (
-                                <>
-                                    <Sparkles className="w-5 h-5" />
-                                    Generate Recipe
-                                </>
-                            )}
-                        </button>
-                    </div>
-
-                    {/* Results Section */}
-                    <div>
-                        {generatedRecipe ? (
-                            <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-6">
-                                {/* Recipe Header */}
-                                <div>
-                                    <h2 className="text-2xl font-bold text-gray-900 mb-2">{generatedRecipe.name}</h2>
-                                    <p className="text-gray-600">{generatedRecipe.description}</p>
-
-                                    <div className="flex flex-wrap gap-2 mt-4">
-                                        <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium">
-                                            {generatedRecipe.cuisineType}
-                                        </span>
-                                        <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium capitalize">
-                                            {generatedRecipe.difficulty}
-                                        </span>
-                                        {generatedRecipe.dietaryTags?.map(tag => (
-                                            <span key={tag} className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-medium">
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-
-                                    <div className="flex items-center gap-6 mt-4 text-sm text-gray-600">
-                                        <div className="flex items-center gap-2">
-                                            <Clock className="w-4 h-4" />
-                                            <span>{generatedRecipe.prepTime + generatedRecipe.cookTime} mins</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Users className="w-4 h-4" />
-                                            <span>{generatedRecipe.servings} servings</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Ingredients */}
-                                <div>
-                                    <h3 className="font-semibold text-gray-900 mb-3">Ingredients</h3>
-                                    <ul className="space-y-2">
-                                        {generatedRecipe.ingredients?.map((ing, index) => (
-                                            <li key={index} className="flex items-center gap-2 text-gray-700">
-                                                <span className="w-1.5 h-1.5 bg-orange-500 rounded-full"></span>
-                                                {ing.quantity} {ing.unit} {ing.name}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-
-                                {/* Instructions */}
-                                <div>
-                                    <h3 className="font-semibold text-gray-900 mb-3">Instructions</h3>
-                                    <ol className="space-y-3">
-                                        {generatedRecipe.instructions?.map((step, index) => (
-                                            <li key={index} className="flex gap-3">
-                                                <span className="shrink-0 w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-sm font-medium">
-                                                    {index + 1}
-                                                </span>
-                                                <span className="text-gray-700 pt-0.5">{step}</span>
-                                            </li>
-                                        ))}
-                                    </ol>
-                                </div>
-
-                                {/* Nutrition */}
-                                {generatedRecipe.nutrition && (
-                                    <div>
-                                        <h3 className="font-semibold text-gray-900 mb-3">Nutrition (per serving)</h3>
-                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                                            <NutritionBadge label="Calories" value={generatedRecipe.nutrition.calories} unit="kcal" />
-                                            <NutritionBadge label="Protein" value={generatedRecipe.nutrition.protein} unit="g" />
-                                            <NutritionBadge label="Carbs" value={generatedRecipe.nutrition.carbs} unit="g" />
-                                            <NutritionBadge label="Fats" value={generatedRecipe.nutrition.fats} unit="g" />
-                                            <NutritionBadge label="Fiber" value={generatedRecipe.nutrition.fiber} unit="g" />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Cooking Tips */}
-                                {generatedRecipe.cookingTips && generatedRecipe.cookingTips.length > 0 && (
-                                    <div className="bg-orange-50 rounded-lg p-4">
-                                        <h3 className="font-semibold text-orange-900 mb-2">💡 Cooking Tips</h3>
-                                        <ul className="space-y-1">
-                                            {generatedRecipe.cookingTips.map((tip, index) => (
-                                                <li key={index} className="text-sm text-orange-800">• {tip}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                )}
-
-                                {/* Actions */}
-                                <div className="flex gap-3 pt-4 border-t border-gray-200">
-                                    <button
-                                        onClick={handleSavedRecipe}
-                                        disabled={saving}
-                                        className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
-                                    >
-                                        {saving ? 'Saving...' : 'Save Recipe'}
-                                    </button>
-                                    <button
-                                        onClick={() => setGeneratedRecipe(null)}
-                                        className="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
-                                    >
-                                        New Recipe
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="bg-white rounded-xl border border-gray-200 p-12 text-center h-full flex flex-col items-center justify-center">
-                                <ChefHat className="w-16 h-16 text-gray-300 mb-4" />
-                                <p className="text-gray-500">Your generated recipe will appear here</p>
-                            </div>
-                        )}
-                    </div>
-                </div>
+  const add = () => {
+    if (input.trim()) change({ ingredients: [...new Set([...form.ingredients, input.trim()])] });
+    setInput('');
+  };
+  const addAllergy = () => {
+    if (allergy.trim())
+      change({
+        dietaryRestrictions: [...new Set([...form.dietaryRestrictions, 'No ' + allergy.trim()])],
+      });
+    setAllergy('');
+  };
+  const generate = async () => {
+    if (lock.current || busy || saving != null || !ready) return;
+    const ingredients = [...new Set([...form.ingredients, input.trim()].filter(Boolean))];
+    if (!form.usePantryIngredients && !ingredients.length)
+      return toast.error('Please add an ingredient or use your pantry.');
+    const dietaryRestrictions = allergy.trim()
+      ? [...new Set([...form.dietaryRestrictions, 'No ' + allergy.trim()])]
+      : form.dietaryRestrictions;
+    const requested = { ...form, ingredients, dietaryRestrictions };
+    setForm(requested);
+    setInput('');
+    setAllergy('');
+    lock.current = true;
+    update({ busy: true, error: null, form: requested });
+    try {
+      const { data } = await api.post(
+        '/recipes/generate',
+        {
+          ...requested,
+          timezoneOffset: new Date().getTimezoneOffset(),
+          cuisineType: form.cuisineType === 'Any' ? 'any' : form.cuisineType,
+        },
+        { timeout: 95000 },
+      );
+      const legacy = !data.recipes && !Array.isArray(data.data);
+      const batch = legacy ? [data.data] : (data.recipes ?? data.data);
+      if (
+        !Array.isArray(batch) ||
+        (!legacy && batch.length !== 3) ||
+        batch.some(
+          (r) =>
+            typeof r?.name !== 'string' ||
+            !r.name.trim() ||
+            !Array.isArray(r.instructions) ||
+            !r.instructions.length ||
+            !r.instructions.every((step) => typeof step === 'string') ||
+            !Array.isArray(r.ingredients) ||
+            !r.ingredients.length ||
+            r.ingredients.some((x) => typeof x?.name !== 'string'),
+        )
+      )
+        throw Error('Invalid recipes');
+      update({ recipes: batch, revision: revision + 1, active: 0, saved: {} });
+      setDetails(false);
+      setEditing(false);
+      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start', behavior }));
+    } catch (e) {
+      update({
+        error:
+          e.response?.status === 429
+            ? 'Recipe limit reached. Please try again later.'
+            : e.code === 'ECONNABORTED'
+              ? 'Generation timed out. Please try again.'
+              : typeof e.response?.data?.message === 'string'
+                ? e.response.data.message
+                : 'Couldn’t generate recipes. Check your ingredients and try again.',
+      });
+    } finally {
+      lock.current = false;
+      update({ busy: false });
+    }
+  };
+  const save = async (i) => {
+    if (busy || saving != null || saved[i] || lock.current) return;
+    lock.current = true;
+    const r = recipes[i];
+    update({ saving: i });
+    try {
+      const response = await api.post('/recipes/recipe', {
+        name: r.name,
+        description: r.description,
+        cuisine_type: r.cuisineType,
+        difficulty: r.difficulty,
+        prep_time: r.prepTime ?? r.prep_time,
+        cook_time: r.cookTime,
+        servings: r.servings,
+        instructions: r.instructions,
+        dietary_tags: r.dietaryTags || [],
+        ingredients: r.ingredients,
+        nutrition: r.nutrition,
+      });
+      update({ saved: { ...saved, [i]: response.data.data?.recipe?.id || true } });
+      toast.success('Saved to your recipes');
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to save recipe');
+    } finally {
+      lock.current = false;
+      update({ saving: null });
+    }
+  };
+  const saveButton = (i) => (
+    <ArrowFillButton disabled={busy || saving != null || !!saved[i]} onClick={() => save(i)}>
+      {saved[i] ? (
+        <motion.span className="row" initial={{ scale: 0.8 }} animate={{ scale: 1 }}>
+          <Check /> Saved
+        </motion.span>
+      ) : saving === i ? (
+        'Saving…'
+      ) : (
+        'Save recipe'
+      )}
+    </ArrowFillButton>
+  );
+  const toggle = (opt) =>
+    change({
+      dietaryRestrictions: form.dietaryRestrictions.includes(opt)
+        ? form.dietaryRestrictions.filter((x) => x !== opt)
+        : [...form.dietaryRestrictions, opt],
+    });
+  const options = [...new Set([...diets, ...form.dietaryRestrictions])];
+  return (
+    <Page
+      title={recipes.length ? 'Your recipe ideas' : 'What’s in your kitchen?'}
+      kicker="AI recipe generator"
+      action={
+        recipes.length > 0 && (
+          <button className="btn light" disabled={busy} onClick={() => setEditing(!editing)}>
+            <SlidersHorizontal />
+            {editing ? 'Hide preferences' : 'Edit ingredients'}
+          </button>
+        )
+      }
+    >
+      {editing && (
+        <fieldset className="generator" disabled={busy || !ready || saving != null}>
+          <section className="panel stack">
+            <h2>Ingredients</h2>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={form.usePantryIngredients}
+                onChange={(e) => change({ usePantryIngredients: e.target.checked })}
+              />
+              Use ingredients from my pantry
+            </label>
+            <div className="row">
+              <input
+                aria-label="Ingredient"
+                placeholder="Add an ingredient"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') add();
+                }}
+              />
+              <button className="icon" aria-label="Add ingredient" onClick={add}>
+                <Plus />
+              </button>
             </div>
+            <div className="row wrap">
+              {form.ingredients.map((x) => (
+                <motion.button
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="tag"
+                  key={x}
+                  onClick={() => change({ ingredients: form.ingredients.filter((y) => x !== y) })}
+                >
+                  {x}
+                  <X size={15} />
+                </motion.button>
+              ))}
+            </div>
+            <div className="ingredientArt">
+              <img src="/kitchen/spaghetti.webp" alt="" />
+            </div>
+          </section>
+          <section className="panel stack">
+            <h2>Preferences</h2>
+            {prefFailed && (
+              <p role="alert">Couldn’t load your preferences. Review restrictions before generating.</p>
+            )}
+            <div className="pair">
+              <label className="field">
+                Cuisine
+                <select
+                  value={form.cuisineType}
+                  onChange={(e) => change({ cuisineType: e.target.value })}
+                >
+                  {[...new Set([...cuisines, form.cuisineType])].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Servings · {form.servings}
+                <input
+                  type="range"
+                  min="1"
+                  max="12"
+                  value={form.servings}
+                  onChange={(e) => change({ servings: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+            <p>Dietary restrictions</p>
+            <Choices options={options} selected={form.dietaryRestrictions} onChange={toggle} />
+            <div className="row">
+              <input
+                aria-label="Exclude an ingredient"
+                placeholder="Exclude an ingredient, e.g. peanuts"
+                value={allergy}
+                onChange={(e) => setAllergy(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') addAllergy();
+                }}
+              />
+              <button className="icon" aria-label="Add exclusion" onClick={addAllergy}>
+                <Plus />
+              </button>
+            </div>
+            <p>Cooking time</p>
+            <div className="row wrap">
+              {Object.entries(times).map(([v, label]) => (
+                <button
+                  key={v}
+                  className="chip"
+                  aria-pressed={form.cookingTime === v}
+                  onClick={() => change({ cookingTime: v })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ArrowFillButton className="rust" onClick={generate}>
+              {busy ? 'Generating…' : recipes.length ? 'Generate 3 new recipes' : 'Generate 3 recipes'}
+            </ArrowFillButton>
+          </section>
+        </fieldset>
+      )}
+      <div ref={alertRef} className="generation-status">
+        <AnimatePresence mode="popLayout">
+          {busy && (
+            <motion.div
+              key="cooking"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduced ? 0 : 0.18 }}
+            >
+              <Cooking />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!busy && error && (
+          <p role="alert" className="tips">
+            {error}
+          </p>
+        )}
+      </div>
+      {recipes.length > 0 && (
+        <div ref={resultsRef} className="results stack">
+          <DishOrbitCarousel
+            key={revision}
+            dishes={dishes}
+            initialIndex={active}
+            onChange={(i) => update({ active: i })}
+            tools={
+              <Link className="text-link" to="/recipes">
+                <BookOpen /> My recipes
+              </Link>
+            }
+            actions={(_, i) => (
+              <>
+                <button
+                  className="text-link"
+                  onClick={() => {
+                    setDetails(true);
+                    requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ behavior }));
+                  }}
+                >
+                  View details <ArrowDown />
+                </button>
+                {saveButton(i)}
+              </>
+            )}
+          />
+          <p className="muted">
+            AI-generated recipes can contain mistakes. Check every ingredient and step against your
+            dietary needs and allergies.
+          </p>
+          <div className="split">
+            {!editing && (
+              <ArrowFillButton className="light" disabled={busy || saving != null} onClick={generate}>
+                Generate 3 new recipes
+              </ArrowFillButton>
+            )}
+            {saved[active] && (
+              <Link className="text-link" to="/meal-plan">
+                Plan a meal
+              </Link>
+            )}
+          </div>
+          {details && (
+            <motion.section
+              key={'details-' + active}
+              ref={detailsRef}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="stack detailBlock"
+            >
+              <div className="split">
+                <h2>{recipes[active].name}</h2>
+                {saveButton(active)}
+              </div>
+              <p>{recipes[active].description}</p>
+              <RecipeBody pantry={pantry} recipe={recipes[active]} />
+              <button
+                className="text-link"
+                onClick={() => {
+                  setDetails(false);
+                  resultsRef.current.scrollIntoView({ behavior });
+                }}
+              >
+                Back to results
+              </button>
+            </motion.section>
+          )}
         </div>
-    );
-};
-
-export default RecipeGenerator;
+      )}
+    </Page>
+  );
+}

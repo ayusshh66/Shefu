@@ -1,0 +1,98 @@
+.btn.arrow-fill {
+  --disc: 2.15em;
+  --gap: 0.38em;
+  --inset: calc((100% - var(--disc)) / 2) var(--gap) calc((100% - var(--disc)) / 2)
+    calc(100% - var(--gap) - var(--disc));
+  --fill: var(--cream);
+  --fill-ink: var(--forest);
+  --curve: 450ms cubic-bezier(0.785, 0.135, 0.15, 0.86);
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+  padding: 0.65em calc(var(--disc) + var(--gap) + 1em) 0.65em 1.4em;
+  border: 1px solid var(--fill-ink);
+  text-align: center;
+}
+.btn.arrow-fill.rust {
+  --fill-ink: var(--rust);
+}
+.btn.arrow-fill.light {
+  --fill: var(--forest);
+  --fill-ink: var(--cream);
+  border-color: var(--line);
+}
+.btn.arrow-fill:is(:hover, :focus-visible):not(:disabled) {
+  transform: none;
+}
+.fill-disc,
+.fill-arrow,
+.fill-copy {
+  position: absolute;
+  pointer-events: none;
+  background: var(--fill);
+  color: var(--fill-ink);
+  border-radius: 99px;
+}
+.fill-label,
+.fill-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.fill-disc {
+  inset: var(--inset);
+  transition: inset var(--curve);
+}
+.fill-copy {
+  inset: 0;
+  padding: inherit;
+  background: transparent;
+  clip-path: inset(var(--inset));
+  transition: clip-path var(--curve);
+}
+.fill-arrow {
+  right: var(--gap);
+  top: 50%;
+  width: var(--disc);
+  height: var(--disc);
+  transform: translateY(-50%);
+  overflow: hidden;
+  mask-image: radial-gradient(white, black);
+}
+.fill-arrow svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: 52%;
+  transition: transform var(--curve);
+  transform: translate(-50%, -50%);
+}
+.fill-arrow svg:first-child {
+  transform: translate(-170%, -50%) scale(0);
+}
+.arrow-fill:not(:disabled):is(:hover, :focus-visible, [data-pressed='true']) .fill-disc {
+  inset: 0;
+}
+.arrow-fill:not(:disabled):is(:hover, :focus-visible, [data-pressed='true']) .fill-copy {
+  clip-path: inset(0 0 0 0);
+}
+.arrow-fill:not(:disabled):is(:hover, :focus-visible, [data-pressed='true'])
+  .fill-arrow
+  svg:first-child {
+  transform: translate(-50%, -50%) scale(1);
+}
+.arrow-fill:not(:disabled):is(:hover, :focus-visible, [data-pressed='true']) .fill-arrow svg:last-child {
+  transform: translate(70%, -50%) scale(0);
+}
+.dsh-acts .btn.arrow-fill {
+  --disc: 2em;
+  padding-block: 0.55em;
+}
+@media (max-width: 540px) {
+  .btn.arrow-fill {
+    padding-inline: 1.2em calc(var(--disc) + var(--gap) + 0.75em);
+  }
+}

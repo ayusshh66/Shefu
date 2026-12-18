@@ -1,0 +1,346 @@
+.useSoon {
+  background: #f5e2b1;
+  padding: 16px 22px;
+  border-radius: var(--round);
+}
+.useSoon.expired {
+  background: #f5d9cc;
+  color: #752f17;
+}
+.useSoon svg {
+  flex: none;
+}
+.useSoon .row {
+  flex: 1 1 230px;
+}
+.stock-actions {
+  gap: 5px;
+}
+.stockList .panel > div:first-child {
+  min-width: 0;
+}
+.stockList .panel p {
+  overflow-wrap: anywhere;
+}
+.pantry-add {
+  position: relative;
+  margin-top: 10px;
+}
+.peek {
+  position: absolute;
+  bottom: calc(100% - 10px);
+  left: 0;
+  width: 100%;
+  height: 70px;
+  pointer-events: none;
+  overflow: hidden;
+}
+.peek svg {
+  margin: auto;
+  height: 100%;
+  transform: translateY(101%);
+  transition: transform 0.43s cubic-bezier(0.25, 0.8, 0.2, 1.16);
+}
+.pantry-add:is(:hover, :focus-within) .peek svg {
+  transform: none;
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .peek svg {
+    animation: peek-touch 2s 0.65s ease both;
+  }
+  @keyframes peek-touch {
+    0%,
+    100% {
+      transform: translateY(101%);
+    }
+    30%,
+    72% {
+      transform: none;
+    }
+  }
+}
+@media (max-width: 540px) {
+  .pageTitle:has(.pantry-add) {
+    align-items: end;
+    gap: 10px;
+    position: relative;
+  }
+  .pantry-add {
+    margin-top: 20px;
+  }
+  .peek {
+    height: 54px;
+  }
+  .pageTitle:has(.pantry-add) h1 {
+    font-size: clamp(32px, 8.8vw, 42px);
+  }
+}
+@media (max-width: 375px) {
+  .pageTitle:has(.pantry-add) .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  .pantry-add .btn.arrow-fill {
+    font-size: 13px;
+    padding-left: 1em;
+  }
+}
+.rush {
+  color: #994121;
+  font-weight: 550;
+  font-size: 14px;
+}
+.stock {
+  margin-top: 20px;
+}
+.stock h2 svg {
+  color: #466044;
+}
+.stock h2 small {
+  font-weight: 400;
+}
+.stockList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+}
+.stockList .panel {
+  padding: 21px 24px;
+  flex-wrap: nowrap;
+  border-radius: 18px;
+}
+.stockList h3 {
+  margin-bottom: 5px;
+}
+.stockList p:not(.rush) {
+  color: var(--sub);
+}
+.grocery {
+  display: grid;
+  grid-template-columns: minmax(310px, 1fr) minmax(0, 2.1fr);
+  gap: 24px;
+}
+.grocery aside {
+  position: sticky;
+  top: 100px;
+  align-self: start;
+  background: var(--sage);
+  padding: 28px;
+}
+.grocery progress {
+  width: 100%;
+  border: 0;
+  height: 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--cream);
+  accent-color: var(--forest);
+}
+.grocery progress::-webkit-progress-bar {
+  background: var(--cream);
+}
+.grocery progress::-webkit-progress-value {
+  background: var(--forest);
+  transition: width 0.35s;
+}
+.groceries {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.groceries [role='checkbox'] {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.groceries [aria-checked='true'] strong {
+  text-decoration: line-through;
+  color: var(--sub);
+}
+.groceries strong {
+  display: block;
+  font-weight: 500;
+  font-size: 18px;
+}
+.box {
+  height: 28px;
+  width: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--sage);
+  flex: none;
+  transition: background 0.2s;
+}
+[aria-checked='true'] .box {
+  background: var(--forest);
+  color: white;
+}
+.shops a {
+  font-size: 14px;
+  gap: 2px;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+.day {
+  display: grid;
+  gap: 12px;
+  grid-template-rows: auto repeat(3, 190px);
+}
+.day h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 500;
+  border-radius: 16px;
+  background: #e9e6d9;
+  padding: 12px;
+}
+.day h2 span {
+  font-size: 26px;
+}
+.day .today {
+  color: white;
+  background: var(--forest);
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+}
+.slot small {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 550;
+  text-align: center;
+}
+.planned,
+.addSlot {
+  display: grid;
+  flex: 1;
+  border-radius: 20px;
+  position: relative;
+}
+.addSlot {
+  place-items: center;
+  border: 1px dashed #b9b9ab;
+  color: var(--sub);
+  transition: background var(--ease);
+  background: #fffcf588;
+}
+.addSlot:hover,
+.picker label:hover {
+  background: #e4eadb;
+}
+.planned {
+  background: #f4dbba;
+  overflow: auto;
+  padding: 10px;
+  align-items: center;
+  font-size: 15px;
+  text-align: center;
+}
+.planned .icon {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 34px;
+  height: 34px;
+}
+.planned img {
+  width: 70px;
+  margin: 6px auto 12px;
+}
+.planned strong {
+  display: block;
+  line-height: 1.25;
+  font-weight: 500;
+}
+.picker {
+  max-height: 38vh;
+  overflow: auto;
+}
+.picker label {
+  cursor: pointer;
+  padding: 12px 6px;
+}
+@media (max-width: 960px) {
+  .grocery {
+    grid-template-columns: 1fr;
+  }
+  .grocery aside {
+    position: static;
+  }
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .day {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto minmax(125px, auto);
+  }
+  .day h2 {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+    padding: 7px 16px;
+  }
+  .day h2 span {
+    font-size: 20px;
+  }
+  .planned img {
+    width: 50px;
+  }
+}
+@media (max-width: 600px) {
+  .groceries {
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 0;
+  }
+  .shops {
+    order: 3;
+    flex-basis: 100%;
+    padding-left: 40px;
+  }
+  .shops a {
+    padding-block: 6px;
+  }
+  .day {
+    display: flex;
+    flex-direction: column;
+  }
+  .slot {
+    flex-direction: row;
+    align-items: center;
+  }
+  .slot small {
+    width: 85px;
+    text-align: left;
+  }
+  .addSlot {
+    height: 48px;
+  }
+  .planned {
+    padding: 8px 44px 8px 12px;
+  }
+  .planned img {
+    margin: 0;
+    width: 40px;
+  }
+  .planned a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+  }
+  .planned .icon {
+    top: calc(50% - 17px);
+  }
+}

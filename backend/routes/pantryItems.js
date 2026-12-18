@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import express from 'express'
 import { usersTable, pantryItemsTable, recipeIngredientsTable } from '../models/user.model.js'
 import { idPantryValidation, pantryItemValidation, pantryQuerySchema } from '../validators/signupValidation.js';
@@ -68,6 +69,32 @@ pantryRouter.delete("/delete/:id", authentication, async(req,res) => {
 
 
 })
+
+// Keep the existing full-item update contract separate from quantity edits.
+const quantityOnly = z.object({
+    quantity: z.union([
+        z.number().nonnegative(),
+        z.string().trim().regex(/^(?:\d+(?:\.\d+)?|\.\d+)$/)
+    ]).refine(value => Number.isFinite(Number(value))).transform(String)
+}).strict();
+
+pantryRouter.patch('/quantity/:id', authentication, async (req, res) => {
+    const params = idPantryValidation.safeParse(req.params);
+    const body = quantityOnly.safeParse(req.body);
+    if (!params.success || !body.success) {
+        return res.status(400).json({ error: 'Provide a valid item ID and a non-negative decimal quantity only.' });
+    }
+    try {
+        const [item] = await db.update(pantryItemsTable)
+            .set({ quantity: body.data.quantity })
+            .where(and(eq(pantryItemsTable.id, params.data.id), eq(pantryItemsTable.userId, req.user.id)))
+            .returning();
+        if (!item) return res.status(404).json({ error: 'Pantry item not found.' });
+        return res.json({ data: item });
+    } catch {
+        return res.status(500).json({ error: 'Could not update the pantry quantity.' });
+    }
+});
 
 pantryRouter.patch("/update/:id", authentication, async(req,res) => {
     try {

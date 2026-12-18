@@ -1,113 +1,71 @@
+import ArrowFillButton from '../components/ArrowFillButton';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { ChefHat, Mail, Lock } from 'lucide-react';
+import AuthLayout from '../components/AuthLayout';
 
 const Login = () => {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [loading, setLoading] = useState(false);
-    const { login } = useAuth();
-    const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setLoading(true);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
 
-        const result = await login(email, password);
+    const result = await login(email, password);
 
-        if (result.success) {
-            toast.success('Welcome back!');
-            navigate('/dashboard');
-        } else {
-            toast.error(result.message);
-        }
+    if (result.success) {
+      toast.success('Welcome back!');
+      navigate('/dashboard');
+    } else {
+      toast.error(result.message);
+    }
 
-        setLoading(false);
-    };
+    setLoading(false);
+  };
 
-    return (
-        <div className="min-h-screen bg-linear-to-br from-orange-50 to-white flex items-center justify-center p-4 selection:bg-amber-500">
-            <div className="w-full max-w-md">
-                {/* Logo */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-orange-500 rounded-2xl mb-4">
-                        <ChefHat className="w-9 h-9 text-white" />
-                    </div>
-                    <h1 className="text-3xl font-bold text-gray-900">Welcome Back</h1>
-                    <p className="text-gray-600 mt-2">Sign in to continue to eMOM</p>
-                </div>
-
-                {/* Login Form */}
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        {/* Email */}
-                        <div>
-                            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                                Email
-                            </label>
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <input
-                                    id="email"
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="w-full pl-11 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all"
-                                    placeholder="you@example.com"
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        {/* Password */}
-                        <div>
-                            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <input
-                                    id="password"
-                                    type="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-11 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all"
-                                    placeholder="••••••••"
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        {/* Forgot Password */}
-                        <div className="flex items-center justify-end">
-                            <Link to="/reset-password" className="text-sm text-orange-600 hover:text-orange-700 font-medium">
-                                Forgot password?
-                            </Link>
-                        </div>
-
-                        {/* Submit Button */}
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {loading ? 'Signing in...' : 'Sign In'}
-                        </button>
-                    </form>
-
-                    {/* Sign Up Link */}
-                    <p className="text-center text-sm text-gray-600 mt-6">
-                        Don't have an account?{' '}
-                        <Link to="/signup" className="text-orange-600 hover:text-orange-700 font-medium">
-                            Sign up
-                        </Link>
-                    </p>
-                </div>
-            </div>
-        </div>
-    );
+  return (
+    <AuthLayout title="Welcome back">
+      <form className="stack" onSubmit={handleSubmit}>
+        <label className="field">
+          Email
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Password
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <Link className="text-link" to="/reset-password">
+          Forgot password?
+        </Link>
+        <ArrowFillButton disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</ArrowFillButton>
+      </form>
+      <p>
+        New to Shefuシ?{' '}
+        <Link className="text-link" to="/signup">
+          Sign up
+        </Link>
+      </p>
+    </AuthLayout>
+  );
 };
-
 export default Login;

@@ -1,248 +1,218 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar as CalendarIcon, Plus, X, ChevronLeft, ChevronRight, Utensils } from 'lucide-react';
-import Navbar from '../components/Navbar';
+import ArrowFillButton from '../components/ArrowFillButton';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { addDays, startOfWeek, format, parseISO, isToday } from 'date-fns';
 import toast from 'react-hot-toast';
-import { format, startOfWeek, addDays } from 'date-fns';
 import api from '../services/api';
+import { Page, Modal, SearchBox, Loading, Empty } from '../components/Kitchen';
+import RecipePhoto from '../components/RecipePhoto';
+import './inventory.css';
 
-const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'];
-const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-function MealPlanner() {
-    const [weekStart, setWeekStart] = useState(startOfWeek(new Date()));
-    const [mealPlan, setMealPlan] = useState({});
-    const [recipes, setRecipes] = useState([]);
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [selectedSlot, setSelectedSlot] = useState(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        fetchMealPlan();
-        fetchRecipes();
-    }, [weekStart]);
-
-    const fetchMealPlan = async () => {
-        setLoading(true);
-        try {
-            const startDate = format(weekStart, 'yyyy-MM-dd');
-            const response = await api.get(`/meal-plans/weekly?weekStartDate=${startDate}`);
-            
-            const meals = response.data.data;
-            const organized = {};
-            meals.forEach(meal => {
-                const dateKey = meal.mealDate;
-                if (!organized[dateKey]) organized[dateKey] = {};
-                organized[dateKey][meal.mealType] = meal;
-            });
-            setMealPlan(organized);
-        } catch (error) {
-            console.error("error in fetching meal plan", error);
-            toast.error("Failed to load meal plan");
-        } finally {
-            setLoading(false);
+export default function MealPlanner() {
+  const [start, setStart] = useState(() => startOfWeek(new Date()));
+  const [meals, setMeals] = useState([]);
+  const [recipes, setRecipes] = useState([]);
+  const [slot, setSlot] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const date = format(start, 'yyyy-MM-dd');
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setFailed(false);
+    api
+      .get('/meal-plans/weekly?weekStartDate=' + date)
+      .then((r) => {
+        if (alive) setMeals(r.data.data);
+      })
+      .catch(() => {
+        if (alive) {
+          setFailed(true);
+          toast.error('Failed to load meal plan');
         }
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    api
+      .get('/recipes/all-recipe')
+      .then((r) => {
+        if (alive) setRecipes(r.data.data);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        if (e.response?.status === 400 && e.response.data.status === 'success') setRecipes([]);
+        else toast.error('Failed to load recipes');
+      });
+    return () => {
+      alive = false;
     };
-
-    const fetchRecipes = async () => {
-        try {
-            const response = await api.get("/recipes/all-recipe");
-            setRecipes(response.data.data);
-        } catch (error) {
-            console.error("error in fetching recipes", error);
-        }
-    };
-
-    const handleRemoveMeal = async (mealId) => {
-        if (!confirm("Are you sure you want to remove this meal?")) return;
-        try {
-            
-            await api.delete(`/meal-plans/delete/${mealId}`);
-            
-            await fetchMealPlan();
-            toast.success("Meal plan has been deleted");
-        } catch (error) {
-            console.error("error in removing meal", error);
-            toast.error("Failed to remove meal");
-        }
-    };
-
-    const getDayMeals = (dayIndex) => {
-        const date = format(addDays(weekStart, dayIndex), 'yyyy-MM-dd');
-        return mealPlan[date] || {};
-    };
-
-    const weekEnd = addDays(weekStart, 6);
-
-    return (
-        <div className="min-h-screen bg-gray-50 pb-12">
-            <Navbar />
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Header Section */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Meal Planner</h1>
-                        <p className="text-gray-500 mt-1 flex items-center gap-2">
-                            <CalendarIcon className="w-4 h-4 text-orange-500" />
-                            <span>{format(weekStart, 'MMM d, yyyy')} - {format(weekEnd, 'MMM d, yyyy')}</span>
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm">
-                        <button 
-                            onClick={() => setWeekStart(addDays(weekStart, -7))} 
-                            className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors flex items-center gap-1 text-sm font-medium"
-                        >
-                            <ChevronLeft className="w-4 h-4" /> Previous
-                        </button>
-                        <button 
-                            onClick={() => setWeekStart(startOfWeek(new Date()))} 
-                            className="px-3 py-1.5 bg-orange-50 text-orange-600 hover:bg-orange-100 rounded-lg font-medium text-sm transition-colors"
-                        >
-                            This Week
-                        </button>
-                        <button 
-                            onClick={() => setWeekStart(addDays(weekStart, 7))} 
-                            className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors flex items-center gap-1 text-sm font-medium"
-                        >
-                            Next <ChevronRight className="w-4 h-4" />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Calendar Grid Container */}
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                    <div className="grid grid-cols-8 border-b border-gray-200 bg-gray-50/70 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        <div className="p-4 border-r border-gray-200 flex items-center gap-2">
-                            <Utensils className="w-4 h-4 text-orange-500" /> Meal
-                        </div>
-                        {DAYS_OF_WEEK.map((day, i) => {
-                            const currentDayDate = addDays(weekStart, i);
-                            const isToday = format(new Date(), 'yyyy-MM-dd') === format(currentDayDate, 'yyyy-MM-dd');
-                            return (
-                                <div key={day} className={`p-4 text-center border-r border-gray-200 last:border-r-0 ${isToday ? 'bg-orange-50/50 text-orange-600 font-bold' : ''}`}>
-                                    <div>{day}</div>
-                                    <div className={`text-sm mt-0.5 ${isToday ? 'text-orange-600 bg-orange-100 inline-block px-2 py-0.5 rounded-full' : 'text-gray-400 font-normal'}`}>
-                                        {format(currentDayDate, 'MMM d')}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {MEAL_TYPES.map(mealType => (
-                        <div key={mealType} className="grid grid-cols-8 border-b border-gray-200 last:border-b-0">
-                            <div className="p-4 font-semibold text-gray-700 capitalize border-r border-gray-200 bg-gray-50/30 flex items-center">
-                                {mealType}
-                            </div>
-                            {DAYS_OF_WEEK.map((_, dayIndex) => {
-                                const date = format(addDays(weekStart, dayIndex), 'yyyy-MM-dd');
-                                const meal = getDayMeals(dayIndex)[mealType];
-                                return (
-                                    <div key={dayIndex} className="p-2.5 border-r border-gray-200 last:border-r-0 min-h-[120px] bg-white hover:bg-gray-50/50 transition-colors relative flex flex-col justify-center">
-                                        {meal ? (
-                                            <div className="bg-orange-50/80 border border-orange-200 rounded-xl p-3 relative group shadow-sm hover:shadow transition-all h-full flex flex-col justify-between">
-                                                <p className="text-xs font-semibold text-orange-900 line-clamp-3 leading-snug">{meal.recipeName}</p>
-                                                <button 
-                                                    onClick={() => handleRemoveMeal(meal.id)} 
-                                                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 bg-white/80 p-1 rounded-md shadow-sm transition-all"
-                                                    title="Remove meal"
-                                                >
-                                                    <X className="w-3.5 h-3.5" />
-                                                </button>
-                                                <span className="text-[10px] uppercase font-bold text-orange-400 tracking-wider mt-2">Planned</span>
-                                            </div>
-                                        ) : (
-                                            <button 
-                                                onClick={() => { setSelectedSlot({ date, mealType }); setShowAddModal(true); }} 
-                                                className="w-full h-full min-h-[90px] border-2 border-dashed border-gray-100 hover:border-orange-300 rounded-xl flex items-center justify-center text-gray-300 hover:text-orange-500 hover:bg-orange-50/30 transition-all group"
-                                            >
-                                                <Plus className="w-5 h-5 transition-transform group-hover:scale-110" />
-                                            </button>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            {showAddModal && selectedSlot && (
-                <AddMealModal 
-                    date={selectedSlot.date} 
-                    mealType={selectedSlot.mealType} 
-                    recipes={recipes} 
-                    onClose={() => setShowAddModal(false)} 
-                    onSuccess={() => { fetchMealPlan(); setShowAddModal(false); }} 
-                />
-            )}
+  }, [date, revision]);
+  const refresh = () => setRevision((v) => v + 1);
+  async function remove(id) {
+    if (!confirm('Are you sure you want to remove this meal?')) return;
+    try {
+      await api.delete('/meal-plans/delete/' + id);
+      refresh();
+      toast.success('Meal removed');
+    } catch {
+      toast.error('Failed to remove meal');
+    }
+  }
+  return (
+    <Page
+      wide
+      title="Meal planner"
+      kicker={format(start, 'MMM d, yyyy') + ' – ' + format(addDays(start, 6), 'MMM d, yyyy')}
+      action={
+        <div className="row">
+          <button
+            className="icon"
+            aria-label="Previous week"
+            onClick={() => setStart(addDays(start, -7))}
+          >
+            <ChevronLeft />
+          </button>
+          <button className="btn light" onClick={() => setStart(startOfWeek(new Date()))}>
+            This week
+          </button>
+          <button className="icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}>
+            <ChevronRight />
+          </button>
         </div>
-    );
+      }
+    >
+      {loading ? (
+        <Loading />
+      ) : failed ? (
+        <Empty>
+          Couldn’t load the calendar. <button onClick={refresh}>Retry</button>
+        </Empty>
+      ) : (
+        <motion.div
+          className="week"
+          key={date}
+          initial={{ opacity: 0, x: 8 }}
+          animate={{ opacity: 1, x: 0 }}
+        >
+          {Array.from({ length: 7 }, (_, i) => {
+            const day = addDays(start, i),
+              key = format(day, 'yyyy-MM-dd');
+            return (
+              <section className="day" key={key}>
+                <h2 className={isToday(day) ? 'today' : ''}>
+                  {format(day, 'EEE')} <span>{format(day, 'd')}</span>
+                </h2>
+                {['breakfast', 'lunch', 'dinner'].map((type) => {
+                  const meal = meals.find((m) => m.mealDate === key && m.mealType === type);
+                  return (
+                    <div key={type} className="slot">
+                      <small>{type}</small>
+                      {meal ? (
+                        <div className="planned">
+                          <Link to={'/recipes/' + meal.recipeId}>
+                            <RecipePhoto
+                              recipe={
+                                recipes.find((r) => r.id === meal.recipeId) || { name: meal.recipeName }
+                              }
+                            />
+                            <strong>{meal.recipeName}</strong>
+                          </Link>
+                          <button
+                            className="icon danger"
+                            aria-label={'Remove ' + meal.recipeName}
+                            onClick={() => remove(meal.id)}
+                          >
+                            <X />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className="addSlot"
+                          aria-label={'Add ' + type + ' on ' + key}
+                          onClick={() => setSlot({ mealDate: key, mealType: type })}
+                        >
+                          <Plus size={18} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </motion.div>
+      )}
+      {slot && <Picker recipes={recipes} slot={slot} close={() => setSlot(null)} refresh={refresh} />}
+    </Page>
+  );
 }
-
-const AddMealModal = ({ date, mealType, recipes, onClose, onSuccess }) => {
-    const [selectedRecipe, setSelectedRecipe] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-
-    const filteredRecipes = recipes.filter(r => r.name.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!selectedRecipe) return toast.error('Please select a recipe');
-        setLoading(true);
-        try {
-            await api.post("/meal-plans/create", { recipeId: selectedRecipe, mealDate: date, mealType });
-            toast.success("Meal added successfully");
-            onSuccess();
-        } catch (error) {
-            toast.error("Failed to add meal");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
-                <div className="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 className="text-xl font-bold text-gray-900 capitalize">Add {mealType}</h2>
-                        <p className="text-xs text-gray-500 mt-0.5">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</p>
-                    </div>
-                    <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-
-                <input 
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl mb-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all bg-gray-50/50" 
-                    placeholder="Search recipes..." 
-                    onChange={(e) => setSearchQuery(e.target.value)} 
+function Picker({ recipes, slot, close, refresh }) {
+  const [query, setQuery] = useState('');
+  const [id, setId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const filtered = recipes.filter((r) => r.name.toLowerCase().includes(query.toLowerCase()));
+  async function submit(e) {
+    e.preventDefault();
+    if (!id) return toast.error('Please select a recipe');
+    setSaving(true);
+    try {
+      await api.post('/meal-plans/create', { recipeId: id, ...slot });
+      toast.success('Meal added successfully');
+      refresh();
+      close();
+    } catch {
+      toast.error('Failed to add meal');
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Modal title={'Add ' + slot.mealType} onClose={close}>
+      <p>{format(parseISO(slot.mealDate), 'EEEE, MMMM d, yyyy')}</p>
+      <SearchBox
+        placeholder="Search recipes"
+        value={query}
+        onChange={(v) => {
+          setQuery(v);
+          setId('');
+        }}
+      />
+      <form className="stack" onSubmit={submit}>
+        <div className="picker">
+          {filtered.length ? (
+            filtered.map((r) => (
+              <label key={r.id} className="recipeRow">
+                <input
+                  type="radio"
+                  name="recipe"
+                  value={r.id}
+                  checked={id === r.id}
+                  onChange={() => setId(r.id)}
                 />
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
-                        {filteredRecipes.length === 0 ? (
-                            <p className="text-center text-gray-400 text-sm py-6">No recipes found.</p>
-                        ) : (
-                            filteredRecipes.map(r => (
-                                <label key={r.id} className={`flex items-center p-3 border rounded-xl cursor-pointer transition-all ${selectedRecipe == r.id ? 'bg-orange-50/80 border-orange-500 shadow-sm' : 'border-gray-200 hover:bg-gray-50'}`}>
-                                    <input type="radio" className="w-4 h-4 text-orange-500 border-gray-300 focus:ring-orange-500 mr-3" name="recipe" value={r.id} onChange={(e) => setSelectedRecipe(e.target.value)} />
-                                    <span className="text-sm font-medium text-gray-800">{r.name}</span>
-                                </label>
-                            ))
-                        )}
-                    </div>
-                    <div className="flex gap-3 pt-2">
-                        <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl font-medium text-sm transition-colors">Cancel</button>
-                        <button type="submit" disabled={loading} className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium text-sm shadow-sm shadow-orange-500/30 transition-all disabled:opacity-50">
-                            {loading ? 'Adding...' : 'Add Meal'}
-                        </button>
-                    </div>
-                </form>
-            </div>
+                <RecipePhoto recipe={r} />
+                <strong>{r.name}</strong>
+              </label>
+            ))
+          ) : (
+            <Empty>
+              No recipes found.{' '}
+              <Link className="text-link" to="/generate">
+                Generate recipes
+              </Link>
+            </Empty>
+          )}
         </div>
-    );
-};
-
-export default MealPlanner;
+        <div className="split">
+          <button type="button" className="btn light" onClick={close}>
+            Cancel
+          </button>
+          <ArrowFillButton disabled={saving || !id}>{saving ? 'Adding…' : 'Add meal'}</ArrowFillButton>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -1,12 +1,8 @@
-# eMOM - Full Stack Application
+# Shefuシ - Full Stack Application
 
-A full-stack application designed to streamline kitchen management through pantry tracking, recipe organization, meal planning, and automated shopping list generation.
+Shefuシ helps you track pantry quantities and expiry dates, compare three recipe ideas from one Gemini request, save recipes and plan meals. Select missing ingredients to add just the shortages to your shopping list.
 
-## 🚀 Key Features
-* **Pantry Management**: Track and monitor kitchen inventory.
-* **Recipe & Meal Planning**: Organize favorite recipes and create structured meal plans.
-* **Automated Shopping**: Generate shopping lists based on meal plans and current pantry stock.
-* **User Auth**: Integrated user management system for personalized experiences.
+See the [interface and API notes](frontend/REDESIGN.md) for the feature overview, tests and known limitations.
 
 ## 🛠 Tech Stack
 * **Frontend**: React, Tailwind CSS.
@@ -26,6 +22,7 @@ A full-stack application designed to streamline kitchen management through pantr
 1. Navigate to the backend directory:
    ```bash
    cd backend
+   ```
 
 Create a .env file with your DATABASE_URL and other required keys.
 
@@ -33,7 +30,7 @@ Run migrations to set up your database schema:
 npx drizzle-kit push
 
 Build the Docker image:
-docker build -t emom-backend .
+`docker build -t shefu-backend .`
 
 Run the container:
-docker run -p 8000:8000 emom-backend
+`docker run -p 8000:8000 shefu-backend`

@@ -1,92 +1,304 @@
-import React from 'react';
+import ArrowFillButton from '../components/ArrowFillButton';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { Mail, BookOpen, Code2 } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowDown,
+  ChefHat,
+  Refrigerator,
+  CalendarDays,
+  ShoppingBasket,
+  Mail,
+} from 'lucide-react';
 import { FaGithub, FaTwitter } from 'react-icons/fa';
-import Navbar from '../components/Navbar';
+import { useAuth } from '../context/AuthContext';
+import SushiConveyorMenu from '../components/SushiConveyorMenu';
+import DishOrbitCarousel from '../components/DishOrbitCarousel';
+import './home.css';
 
-const fadeInUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6 } }
-};
-
-// New staggered container variant
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.2 }
-  }
-};
-
-const HomePage = () => {
+const menu = [
+  [
+    'spaghetti',
+    'Basil',
+    'Spaghetti',
+    25,
+    1,
+    'Italian',
+    'Sweet cherry tomatoes, fresh basil and a generous twist of black pepper.',
+    ['Spaghetti', 'Tomatoes', 'Basil', 'Parmesan'],
+  ],
+  [
+    'teriyaki',
+    'Teriyaki',
+    'Salmon',
+    35,
+    2,
+    'Japanese',
+    'Glazed salmon, rice, edamame and crisp cucumber with toasted sesame.',
+    ['Salmon', 'Rice', 'Edamame', 'Cucumber', 'Sesame'],
+  ],
+  [
+    'paneer',
+    'Paneer',
+    'Masala',
+    40,
+    3,
+    'Indian',
+    'Golden paneer simmered in a spiced tomato sauce with a swirl of cream.',
+    ['Paneer', 'Tomato', 'Coriander', 'Cream'],
+  ],
+  [
+    'chickpea',
+    'Chickpea',
+    'Salad',
+    15,
+    4,
+    'Mediterranean',
+    'Chickpeas, cucumber and salty feta tossed with mint and lemon.',
+    ['Chickpeas', 'Feta', 'Lemon', 'Cucumber', 'Mint'],
+  ],
+  [
+    'steak',
+    'Grilled',
+    'Ribeye',
+    45,
+    5,
+    'American',
+    'Seared ribeye with golden fries, broccoli and a smoky tomato dip.',
+    ['Ribeye', 'Potatoes', 'Broccoli', 'Ketchup'],
+  ],
+  [
+    'orange',
+    'Melon',
+    'Prosciutto',
+    10,
+    1,
+    'Italian',
+    'Ripe melon, ribbons of cured ham and peppery rocket with lime.',
+    ['Cantaloupe', 'Prosciutto', 'Rocket', 'Lime'],
+  ],
+  [
+    'fish',
+    'Sesame',
+    'Sea bass',
+    35,
+    2,
+    'Japanese',
+    'Crisp sea bass on black lentils with a jammy egg and glazed carrots.',
+    ['Sea bass', 'Lentils', 'Egg', 'Carrots', 'Sesame'],
+  ],
+  [
+    'salad',
+    'Garden',
+    'Salmon',
+    20,
+    4,
+    'Mediterranean',
+    'Cured salmon with avocado, cucumber ribbons and a lemon dill dressing.',
+    ['Salmon', 'Rocket', 'Avocado', 'Dill', 'Cucumber'],
+  ],
+].map(([id, title, subtitle, minutes, tier, cuisine, description, ingredients], i) => ({
+  id,
+  title,
+  subtitle,
+  minutes,
+  tier,
+  cuisine,
+  description,
+  ingredients,
+  image: '/kitchen/' + id + '.webp',
+  name: title + ' ' + subtitle,
+  time: minutes + ' min',
+  eyebrow: 'Sample recipe',
+  details: ['Sample recipe', cuisine, '2 servings'],
+  servings: 2,
+  accent: ['#ed9976', '#aac999', '#f2d58a', '#e9ac9e', '#91bbb0'][i % 5],
+}));
+const featured = menu.slice(0, 5);
+const legend = { 1: 'Italian', 2: 'Japanese', 3: 'Indian', 4: 'Mediterranean', 5: 'American' };
+const features = [
+  [
+    Refrigerator,
+    'Pantry',
+    'See what needs using first.',
+    'Keep track of quantities and see which ingredients expire in the next seven days.',
+    '/pantry',
+  ],
+  [
+    ChefHat,
+    'AI recipes',
+    'One pantry, three ideas.',
+    'Choose your ingredients, dietary needs and cooking time. Compare three recipes and keep your favourites.',
+    '/generate',
+  ],
+  [
+    CalendarDays,
+    'Meal plan',
+    'Give each recipe a day.',
+    'Pick breakfast, lunch and dinner from your collection and see the week at a glance.',
+    '/meal-plan',
+  ],
+  [
+    ShoppingBasket,
+    'Shopping',
+    'From basket to pantry.',
+    'Check off groceries as you shop, then move the checked items into your pantry.',
+    '/shopping-list',
+  ],
+];
+function Walkthrough() {
+  const [tab, setTab] = useState(0);
+  const [checked, setChecked] = useState(['Basil']);
+  const [, label, title, copy, route] = features[tab];
+  const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <Navbar />
-
-      <motion.section 
-        initial="hidden" animate="visible" variants={staggerContainer}
-        className="max-w-6xl mx-auto px-4 py-20 text-center"
-      >
-        <motion.h1 variants={fadeInUp} className="text-5xl md:text-6xl font-extrabold mb-6">
-          <span className="text-orange-600">eMOM</span>: AI-Powered Kitchen Intelligence
-        </motion.h1>
-        <motion.p variants={fadeInUp} className="text-xl text-gray-600 mb-10 max-w-2xl mx-auto">
-          Streamlining your kitchen inventory, recipe generation, and meal planning with intelligent, data-driven automation.
-        </motion.p>
-        <motion.div variants={fadeInUp} className="flex justify-center gap-4">
-          <Link to="/dashboard">
-            <button className="bg-orange-600 text-white px-8 py-3 rounded-xl font-bold hover:scale-105 transition-transform">Launch App</button>
-          </Link>
-          <a href="https://github.com/ayusshh66/Ai-SaaS-Project" target="_blank" rel="noopener noreferrer">
-            <button className="border border-orange-200 px-8 py-3 rounded-xl font-bold hover:bg-orange-50 transition">View Source</button>
-          </a>
-        </motion.div>
-      </motion.section>
-
-      <motion.section 
-        initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={staggerContainer}
-        className="bg-white py-20 border-t border-orange-100"
-      >
-        <div className="max-w-4xl mx-auto px-4">
-          <motion.h2 variants={fadeInUp} className="text-3xl font-bold mb-8 text-center">Meet the Developer</motion.h2>
-          <motion.div variants={fadeInUp} className="bg-orange-50 rounded-3xl p-8 md:p-12 border border-orange-100">
-            <h3 className="text-2xl font-bold mb-4">Hi, I'm Ayush</h3>
-            <p className="text-gray-700 mb-6 leading-relaxed">
-              I am a first-year B.Tech Computer Science student at <strong>Indraprastha University (GGSIPU)</strong>, 
-              specializing in <strong>Data Science</strong>. As a developer graduating in 2029 based in Delhi, 
-              I am passionate about building full-stack applications that solve real-world problems.
-            </p>
-            <div className="grid md:grid-cols-2 gap-6 mt-8">
-              <motion.div whileHover={{ y: -5 }} className="bg-white p-6 rounded-xl shadow-sm border border-orange-100">
-                <Code2 className="text-orange-600 mb-3" />
-                <h4 className="font-bold mb-2">Tech Proficiency</h4>
-                <p className="text-sm text-gray-600">React, Tailwind CSS, Node.js, Express, and PostgreSQL.</p>
-              </motion.div>
-              <motion.div whileHover={{ y: -5 }} className="bg-white p-6 rounded-xl shadow-sm border border-orange-100">
-                <BookOpen className="text-orange-600 mb-3" />
-                <h4 className="font-bold mb-2">Academic Path</h4>
-                <p className="text-sm text-gray-600">B.Tech CS (Data Science) @ GGSIPU | Class of 2029</p>
-              </motion.div>
-            </div>
-          </motion.div>
-        </div>
-      </motion.section>
-
-      <footer className="max-w-6xl mx-auto px-4 py-10 flex flex-col md:flex-row justify-between items-center text-gray-500">
-        <p>© 2026 eMOM by Ayush</p>
-        <div className="flex gap-6 mt-4 md:mt-0">
-          {[FaGithub, FaTwitter, Mail].map((Icon, idx) => (
-            <motion.div key={idx} whileHover={{ scale: 1.2, color: "#ea580c" }}>
-              <a href={idx === 0 ? "https://github.com/ayusshh66" : idx === 1 ? "https://x.com/AyushDevlps" : "mailto:adonisjefrey66@gmail.com"} target="_blank" rel="noopener noreferrer">
-                <Icon className="w-6 h-6 cursor-pointer" />
-              </a>
-            </motion.div>
+    <motion.section
+      className="walk"
+      id="kitchen"
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+    >
+      <div className="stack">
+        <p className="eyebrow">The living kitchen</p>
+        <h2 className="display">A week in your kitchen.</h2>
+        <div className="row wrap">
+          {features.map(([Icon, name], i) => (
+            <button key={name} className="chip" aria-pressed={tab === i} onClick={() => setTab(i)}>
+              <Icon size={16} />
+              {name}
+            </button>
           ))}
         </div>
-      </footer>
-    </div>
+        <h3>{title}</h3>
+        <p>{copy}</p>
+        <Link className="text-link" to={user ? route : '/signup'}>
+          {user ? 'Open ' + label : 'Get started'} <ArrowRight />
+        </Link>
+      </div>
+      <motion.div
+        key={tab}
+        className="demo"
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+      >
+        <img src={menu[tab].image} alt="" />
+        <div className="panel">
+          <div className="eyebrow">Sample · {label}</div>
+          {tab === 3
+            ? menu[0].ingredients.map((x) => (
+                <label key={x} className="row">
+                  <input
+                    type="checkbox"
+                    checked={checked.includes(x)}
+                    onChange={() =>
+                      setChecked(checked.includes(x) ? checked.filter((y) => y !== x) : [...checked, x])
+                    }
+                  />
+                  {x}
+                </label>
+              ))
+            : [
+                [
+                  ['Basil', 'Use soon'],
+                  ['Tomatoes', '6 pieces'],
+                  ['Spaghetti', '250 g'],
+                ],
+                menu.slice(0, 3).map((x) => [x.name, x.time]),
+                [
+                  ['Monday', 'Basil spaghetti'],
+                  ['Tuesday', 'Teriyaki salmon'],
+                  ['Wednesday', 'Paneer masala'],
+                ],
+              ][tab].map(([a, b]) => (
+                <div key={a} className="split">
+                  <strong>{a}</strong>
+                  <small>{b}</small>
+                </div>
+              ))}
+        </div>
+      </motion.div>
+    </motion.section>
   );
-};
+}
+export default function HomePage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const destination = user ? '/generate' : '/signup';
 
-export default HomePage;
+  return (
+    <main id="main" className="home">
+      <SushiConveyorMenu
+        className="hero"
+        items={menu}
+        legend={legend}
+        autoplay
+        eyebrow="Sample recipes · Pick a plate"
+        heading={
+          <>
+            What’s for
+            <br />
+            <em>dinner?</em>
+          </>
+        }
+        caption="Turn what’s in your kitchen into three AI recipes, a weekly meal plan and a shopping list."
+        action={
+          <div className="row wrap">
+            <ArrowFillButton to={destination} className="rust">
+              Create recipes
+            </ArrowFillButton>
+            <Link to="#discover" className="text-link explore-dishes">
+              Explore dishes <ArrowDown />
+            </Link>
+          </div>
+        }
+        onAdd={() => navigate(destination)}
+      />
+      <section id="discover" aria-label="Sample recipes">
+        <DishOrbitCarousel
+          scroll
+          dishes={featured}
+          tools={
+            <Link to="#kitchen" className="text-link explore-dishes">
+              Skip to features <ArrowDown />
+            </Link>
+          }
+          actions={(dish) => (
+            <>
+              <a
+                className="text-link"
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  'https://www.youtube.com/results?search_query=' +
+                  encodeURIComponent(dish.name + ' recipe')
+                }
+              >
+                Find videos
+              </a>
+              <ArrowFillButton to={destination}>Create recipes</ArrowFillButton>
+            </>
+          )}
+        />
+      </section>
+      <Walkthrough />
+      <footer id="about">
+        <div className="split">
+          <strong>© {new Date().getFullYear()} Shefuシ by Ayush</strong>
+          <div className="row">
+            <a href="https://github.com/ayusshh66" aria-label="GitHub">
+              <FaGithub />
+            </a>
+            <a href="https://x.com/AyushDevlps" aria-label="X">
+              <FaTwitter />
+            </a>
+            <a href="mailto:adonisjefrey66@gmail.com" aria-label="Email">
+              <Mail />
+            </a>
+          </div>
+        </div>
+      </footer>
+    </main>
+  );
+}
