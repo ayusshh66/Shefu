@@ -6,10 +6,15 @@ services:
     ports:
       - "5000:5000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      - NODE_ENV=production
-      - PORT=5000
-      - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      NODE_ENV: production
+      PORT: "5000"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the environment or backend/.env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the environment or backend/.env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_KEY_ENCRYPTION_SECRET: ${GEMINI_KEY_ENCRYPTION_SECRET:-}
+      GEMINI_RECIPE_MODEL: ${GEMINI_RECIPE_MODEL:-}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
