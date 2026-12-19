@@ -25,7 +25,14 @@ export default function ShoppingList() {
     setFailed(false);
     try {
       const response = await api.get('/shopping-list/grouped');
-      setGroupedItems(response.data.data);
+      const groups = response.data?.data;
+      if (
+        !Array.isArray(groups) ||
+        !groups.every((group) => Array.isArray(group?.items) && group.items.every((item) => item?.id != null))
+      ) {
+        throw new Error('Invalid shopping list response');
+      }
+      setGroupedItems(groups);
     } catch {
       setFailed(true);
     } finally {

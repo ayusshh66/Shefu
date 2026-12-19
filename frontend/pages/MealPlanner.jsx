@@ -11,11 +11,38 @@ import { Page, Modal, SearchBox, Empty } from '../components/Kitchen';
 import RecipePhoto from '../components/RecipePhoto';
 import './inventory.css';
 
+const mealTypes = ['breakfast', 'lunch', 'dinner'];
+const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
+const hasId = (value) => hasText(value) || Number.isInteger(value);
+function plannerRecipe({ id, name, imageUrl, image_url, image }) {
+  // RecipePhoto only needs these fields, not the full ingredient collection.
+  return { id, name, imageUrl: [imageUrl, image_url, image].find(hasText) };
+}
+const isRecipe = (recipe) => hasId(recipe?.id) && hasText(recipe.name);
+const isMeal = (meal) =>
+  hasId(meal?.id) &&
+  hasId(meal.recipeId) &&
+  hasText(meal.recipeName) &&
+  hasText(meal.mealDate) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(meal.mealDate) &&
+  mealTypes.includes(meal.mealType);
+
+function readList(body, validItem) {
+  if (
+    (body?.status != null && body.status !== 'success') ||
+    !Array.isArray(body?.data) ||
+    !body.data.every(validItem)
+  ) {
+    throw new Error('Invalid meal planner response');
+  }
+  return body.data;
+}
+
 export default function MealPlanner() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState([]);
-  const [recipes, setRecipes] = useState(null);
-  const [recipeError, setRecipeError] = useState(false);
+  const [recipes, setRecipes] = useState([]);
+  const [recipeStatus, setRecipeStatus] = useState('loading');
   const [attempt, retry] = useState(0);
   const [loadedDate, setLoadedDate] = useState(null);
   const [slot, setSlot] = useState(null);
@@ -31,7 +58,7 @@ export default function MealPlanner() {
       .get('/meal-plans/weekly?weekStartDate=' + date)
       .then((r) => {
         if (alive) {
-          setMeals(r.data.data);
+          setMeals(readList(r.data, isMeal));
           setLoadedDate(date);
         }
       })
@@ -47,16 +74,27 @@ export default function MealPlanner() {
   }, [date, revision]);
   useEffect(() => {
     let alive = true;
-    setRecipeError(false);
+    setRecipeStatus('loading');
     api
       .get('/recipes/all-recipe')
       .then((r) => {
-        if (alive) setRecipes(r.data.data);
+        if (!alive) return;
+        setRecipes(readList(r.data, isRecipe).map(plannerRecipe));
+        setRecipeStatus('ready');
       })
       .catch((e) => {
         if (!alive) return;
-        if (e.response?.status === 400 && e.response.data.status === 'success') setRecipes([]);
-        else setRecipeError(true);
+        // The saved-recipes endpoint returns HTTP 400 for an empty collection.
+        const body = e.response?.data;
+        if (
+          e.response?.status === 400 &&
+          body?.status === 'success' &&
+          Array.isArray(body.data) &&
+          body.data.length === 0
+        ) {
+          setRecipes([]);
+          setRecipeStatus('ready');
+        } else setRecipeStatus('error');
       });
     return () => {
       alive = false;
@@ -97,6 +135,9 @@ export default function MealPlanner() {
       }
     >
       {failed && <LoadError label="the calendar" retry={refresh} />}
+      {loadedDate === date && !failed && !loading && meals.length === 0 && (
+        <p role="status">No meals planned this week. Choose a slot to add a recipe.</p>
+      )}
       {loadedDate !== date ? (
         failed ? null : (
           <Skeleton type="meal-plan" />
@@ -117,7 +158,7 @@ export default function MealPlanner() {
                 <h2 className={isToday(day) ? 'today' : ''}>
                   {format(day, 'EEE')} <span>{format(day, 'd')}</span>
                 </h2>
-                {['breakfast', 'lunch', 'dinner'].map((type) => {
+                {mealTypes.map((type) => {
                   const meal = meals.find((m) => m.mealDate === key && m.mealType === type);
                   return (
                     <div key={type} className="slot">
@@ -157,16 +198,16 @@ export default function MealPlanner() {
           })}
         </motion.div>
       )}
-      {slot && !recipes && (
+      {slot && recipeStatus !== 'ready' && (
         <Modal title={'Add ' + slot.mealType} onClose={() => setSlot(null)}>
-          {recipeError ? (
+          {recipeStatus === 'error' ? (
             <LoadError label="saved recipes" retry={() => retry((n) => n + 1)} />
           ) : (
             <Skeleton type="picker" />
           )}
         </Modal>
       )}
-      {slot && recipes && (
+      {slot && recipeStatus === 'ready' && (
         <Picker recipes={recipes} slot={slot} close={() => setSlot(null)} refresh={refresh} />
       )}
     </Page>
